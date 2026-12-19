@@ -1,5 +1,7 @@
 # MyTime Anchor
 
+[![公開ページ](https://img.shields.io/badge/%E5%85%AC%E9%96%8B%E3%83%9A%E3%83%BC%E3%82%B8-GitHub%20Pages-8ea58c?logo=github)](https://lasteve4u-prog.github.io/mytime_anchor/)
+
 **叱らずに、そっと「自分の時間」へ連れ戻す音声アンカー**
 
 PC 作業中の過集中や、人間関係のモヤモヤの反芻で時間が流れてしまうのを防ぐための、ブラウザで動くタイマーアプリです。決まった間隔でやさしい声が「いま、何をしてる？」と問いかけ、本当にやりたかったことへ意識を戻すきっかけを作ります。
