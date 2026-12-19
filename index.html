@@ -684,8 +684,8 @@
                 <p class="hint warn" id="vv-url-warning" hidden>このPCの外のアドレスです。セリフの文字がそのサーバーへ送信されます。</p>
               </div>
               <p class="hint" id="vv-file-hint" hidden>
-                このページをファイルとして直接開いている場合、VOICEVOX の初期設定では接続が拒否されます。
-                <a id="vv-setting-link" href="http://127.0.0.1:50021/setting" target="_blank" rel="noopener noreferrer">エンジン設定ページ</a>の「allow_origin」に <code>null</code> を追加して VOICEVOX を再起動するか、ローカルサーバー（<code>http://localhost</code>）経由でこのページを開いてください。
+                <span id="vv-origin-note">このページをファイルとして直接開いている場合</span>、VOICEVOX の初期設定では接続が拒否されます。
+                <a id="vv-setting-link" href="http://127.0.0.1:50021/setting" target="_blank" rel="noopener noreferrer">エンジン設定ページ</a>の「allow_origin」に <code id="vv-origin-code">null</code> を追加して VOICEVOX を再起動するか、ローカルサーバー（<code>http://localhost</code>）経由でこのページを開いてください。
               </p>
               <p class="clip-status" id="vv-status" role="status" aria-live="polite"></p>
 
@@ -911,6 +911,8 @@
       vvConnect: $('vv-connect'),
       vvFileHint: $('vv-file-hint'),
       vvSettingLink: $('vv-setting-link'),
+      vvOriginNote: $('vv-origin-note'),
+      vvOriginCode: $('vv-origin-code'),
       vvStatus: $('vv-status'),
       vvPanel: $('vv-panel'),
       vvSpeaker: $('vv-speaker'),
@@ -1278,6 +1280,18 @@
       }
     }
 
+    // VOICEVOX の初期設定（localapps）が許可するのは localhost / 127.0.0.1 / [::1] から開いたページだけ
+    function vvOriginAllowedByDefault() {
+      if (location.protocol !== 'http:' && location.protocol !== 'https:') return false;
+      const host = location.hostname;
+      return ['localhost', '127.0.0.1', '[::1]', '::1'].includes(host) || host.endsWith('.localhost');
+    }
+
+    // VOICEVOX の allow_origin に追加すべき値（ファイルとして開いた場合は "null"）
+    function pageOriginForVv() {
+      return location.protocol === 'file:' ? 'null' : location.origin;
+    }
+
     function vvErrorMessage(e) {
       if (!(e instanceof VvError)) return e && e.message ? e.message : '不明なエラーが起きました。';
       switch (e.kind) {
@@ -1289,7 +1303,7 @@
           let text = e.kind === 'forbidden'
             ? 'VOICEVOX に接続を拒否されました。'
             : 'VOICEVOX に接続できませんでした。VOICEVOX が起動しているか、URL が正しいか確認してください。';
-          if (location.protocol === 'file:') text += ' ファイルとして直接開いている場合は、下の案内の設定が必要です。';
+          if (!vvOriginAllowedByDefault()) text += ' このページから接続するには、下の案内の設定が必要です。';
           return text;
         }
       }
@@ -1499,7 +1513,11 @@
       el.vvPanel.hidden = !vv.connected;
       el.vvConnect.textContent = vv.connected ? '再接続' : '接続';
       el.vvUrlWarning.hidden = vvIsLocalUrl();
-      el.vvFileHint.hidden = location.protocol !== 'file:' || vv.connected;
+      el.vvFileHint.hidden = vvOriginAllowedByDefault() || vv.connected;
+      el.vvOriginNote.textContent = location.protocol === 'file:'
+        ? 'このページをファイルとして直接開いている場合'
+        : `このページ（${location.origin}）から接続する場合`;
+      el.vvOriginCode.textContent = pageOriginForVv();
       el.vvSettingLink.href = `${vvBase() || 'http://127.0.0.1:50021'}/setting`;
       [el.vvPreview, el.vvGenMissing, el.vvGenAll, el.vvSpeaker, el.vvConnect, el.vvUrl]
         .forEach((node) => { node.disabled = vv.busy; });
