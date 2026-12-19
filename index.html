@@ -1,0 +1,2299 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="叱らずに、そっと『自分の時間』へ連れ戻す音声アンカー">
+  <title>MyTime Anchor</title>
+  <style>
+    :root {
+      --bg: #f5efe3;
+      --paper: #fffaf1;
+      --paper-edge: #e8dfcd;
+      --ink: #4a4136;
+      --ink-soft: #7d7264;
+      --sage: #8ea58c;
+      --sage-deep: #6b8469;
+      --sage-pale: #e4ebdf;
+      --yellow: #f1d88e;
+      --yellow-deep: #d9b75a;
+      --yellow-pale: #fbf1d3;
+      --blue-green: #8fb5ae;
+      --focus-ring: #6b8469;
+      --radius: 16px;
+      --radius-sm: 10px;
+      --shadow: 0 1px 2px rgba(74, 65, 54, 0.06), 0 4px 14px rgba(74, 65, 54, 0.06);
+      font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.7;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 20% 0%, #fbf6ea 0, transparent 50%),
+        var(--bg);
+    }
+
+    .visually-hidden {
+      position: absolute !important;
+      width: 1px; height: 1px;
+      padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0);
+      white-space: nowrap; border: 0;
+    }
+
+    .app {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 16px 16px 32px;
+    }
+
+    /* ---------- Header ---------- */
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 8px 4px 12px;
+    }
+    .app-header h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      letter-spacing: 0.04em;
+      font-weight: 700;
+    }
+    .app-header h1 small {
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 400;
+      color: var(--ink-soft);
+      letter-spacing: 0.02em;
+    }
+    .quick-toggles {
+      display: flex;
+      gap: 6px;
+    }
+
+    .status-line {
+      margin: 0 4px 12px;
+      min-height: 1.4em;
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+    }
+
+    /* ---------- Cards ---------- */
+    main {
+      display: grid;
+      gap: 14px;
+    }
+    .card {
+      background: var(--paper);
+      border: 1px solid var(--paper-edge);
+      border-radius: var(--radius);
+      padding: 18px 18px;
+      box-shadow: var(--shadow);
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    /* ---------- Form controls ---------- */
+    input[type="text"], input[type="url"], select {
+      width: 100%;
+      font: inherit;
+      color: var(--ink);
+      background: #fff;
+      border: 1px solid var(--paper-edge);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+    input[type="text"]::placeholder { color: #b3a898; }
+
+    :focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .hint {
+      margin: 6px 0 0;
+      font-size: 0.78rem;
+      color: var(--ink-soft);
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+      border-radius: 999px;
+      border: 1px solid var(--paper-edge);
+      background: #fff;
+      color: var(--ink);
+      padding: 8px 16px;
+      transition: background-color 0.2s, border-color 0.2s, transform 0.1s;
+    }
+    button:hover { background: #fbf7ee; }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .toggle {
+      font-size: 0.8rem;
+      padding: 6px 12px;
+    }
+    .toggle[aria-pressed="true"] {
+      background: var(--sage-pale);
+      border-color: var(--sage);
+    }
+
+    .btn-primary {
+      background: var(--sage);
+      border-color: var(--sage);
+      color: #fff;
+      font-weight: 700;
+      min-width: 9em;
+    }
+    .btn-primary:hover { background: var(--sage-deep); border-color: var(--sage-deep); }
+
+    /* ---------- Timer ---------- */
+    .timer { text-align: center; }
+    .countdown {
+      display: block;
+      font-size: clamp(3rem, 16vw, 4.5rem);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+      line-height: 1.1;
+      margin: 4px 0 2px;
+    }
+    .timer-state {
+      margin: 0 0 14px;
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+    }
+
+    .interval-picker {
+      border: 0;
+      margin: 0 0 16px;
+      padding: 0;
+    }
+    .interval-picker legend {
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+      margin: 0 auto 6px;
+      padding: 0;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+    .chip input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .chip span {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--paper-edge);
+      background: #fff;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: background-color 0.2s, border-color 0.2s;
+    }
+    .chip input:checked + span {
+      background: var(--yellow-pale);
+      border-color: var(--yellow-deep);
+      font-weight: 700;
+    }
+    .chip input:focus-visible + span {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+    .chip small { font-size: 0.72em; color: var(--ink-soft); }
+
+    .timer-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    /* ---------- Message ---------- */
+    .message-card {
+      position: relative;
+      transition: background-color 0.6s;
+    }
+    .message-card.is-calling {
+      animation: gentle-glow 2.4s ease-in-out 1;
+    }
+    @keyframes gentle-glow {
+      0%   { box-shadow: var(--shadow); background: var(--paper); }
+      30%  { box-shadow: 0 0 0 6px rgba(241, 216, 142, 0.55), var(--shadow); background: var(--yellow-pale); }
+      100% { box-shadow: var(--shadow); background: var(--paper); }
+    }
+    .message {
+      margin: 0;
+      padding: 12px 14px;
+      border-left: 4px solid var(--yellow);
+      background: rgba(251, 241, 211, 0.35);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      font-size: 1.05rem;
+      min-height: 3.4em;
+    }
+    .message p { margin: 0; }
+    .message.is-placeholder { color: var(--ink-soft); font-size: 0.92rem; }
+    .message-time {
+      display: block;
+      margin-top: 6px;
+      font-size: 0.72rem;
+      color: var(--ink-soft);
+    }
+    .feedback {
+      margin: 10px 0 0;
+      min-height: 1.2em;
+      font-size: 0.9rem;
+      color: var(--sage-deep);
+      font-weight: 700;
+    }
+    .feedback:empty { margin: 0; min-height: 0; }
+    .responses {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .responses button {
+      flex: 1 1 180px;
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+    .btn-focus {
+      background: var(--yellow-pale);
+      border-color: var(--yellow-deep);
+    }
+    .btn-focus:hover { background: #f7e7b5; }
+    .btn-return {
+      background: var(--sage-pale);
+      border-color: var(--sage);
+    }
+    .btn-return:hover { background: #d6e2cf; }
+
+    /* ---------- Log ---------- */
+    .log-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .log-heading time {
+      font-size: 0.75rem;
+      font-weight: 400;
+      color: var(--ink-soft);
+    }
+    .log-list {
+      display: grid;
+      gap: 10px;
+      margin: 0;
+    }
+    .log-item {
+      display: grid;
+      grid-template-columns: 7.5em 1fr auto;
+      align-items: center;
+      gap: 8px;
+    }
+    .log-item dt { font-size: 0.85rem; }
+    .log-item dd { margin: 0; display: contents; }
+    .dots {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      min-height: 14px;
+    }
+    .dot {
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .dot--focus { background: var(--yellow); box-shadow: inset 0 0 0 1px var(--yellow-deep); }
+    .dot--return { background: var(--blue-green); box-shadow: inset 0 0 0 1px #6f9a92; }
+    .dots-more { font-size: 0.75rem; color: var(--ink-soft); }
+    .count {
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      font-size: 0.95rem;
+      min-width: 2.5em;
+      text-align: right;
+    }
+
+    /* ---------- Settings ---------- */
+    .settings summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.95rem;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .settings summary::-webkit-details-marker { display: none; }
+    .settings summary::before {
+      content: "▶";
+      font-size: 0.7em;
+      color: var(--ink-soft);
+      transition: transform 0.2s;
+    }
+    .settings[open] summary::before { transform: rotate(90deg); }
+    .settings-body {
+      display: grid;
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      margin-bottom: 4px;
+    }
+    .field output {
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-soft);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--sage-deep);
+    }
+
+    /* ---------- Custom audio ---------- */
+    .settings-body h3 {
+      margin: 0 0 6px;
+      font-size: 0.88rem;
+    }
+    .sub-section {
+      border-top: 1px dashed var(--paper-edge);
+      padding-top: 12px;
+    }
+    .radio-list {
+      border: 0;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 6px;
+    }
+    .radio-list legend {
+      font-size: 0.88rem;
+      font-weight: 700;
+      padding: 0;
+      margin-bottom: 4px;
+    }
+    .radio-list label {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    .radio-list input { margin-top: 0.35em; accent-color: var(--sage-deep); }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .file-button {
+      display: inline-block;
+      cursor: pointer;
+      border-radius: 999px;
+      border: 1px solid var(--paper-edge);
+      background: #fff;
+      padding: 8px 16px;
+      font-size: 0.88rem;
+    }
+    .file-button:hover { background: #fbf7ee; }
+    .file-button:focus-within {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+    .file-button.is-primary {
+      background: var(--sage);
+      border-color: var(--sage);
+      color: #fff;
+      font-weight: 700;
+    }
+    .file-button.is-primary:hover { background: var(--sage-deep); }
+    .file-button.is-mini { padding: 4px 10px; font-size: 0.75rem; }
+    code {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.9em;
+      background: var(--yellow-pale);
+      padding: 0 4px;
+      border-radius: 4px;
+    }
+    .clip-group h4 {
+      margin: 12px 0 6px;
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+    }
+    .clip-group:first-child h4 { margin-top: 0; }
+    .clip-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 8px;
+    }
+    .clip-item {
+      border: 1px solid var(--paper-edge);
+      border-radius: var(--radius-sm);
+      background: #fff;
+      padding: 8px 10px;
+      display: grid;
+      gap: 4px;
+    }
+    .clip-head {
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+    }
+    .badge {
+      flex-shrink: 0;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: var(--sage-pale);
+      color: var(--sage-deep);
+      font-variant-numeric: tabular-nums;
+    }
+    .clip-text {
+      margin: 0;
+      font-size: 0.82rem;
+      line-height: 1.55;
+    }
+    .clip-state {
+      margin: 0;
+      font-size: 0.74rem;
+      color: var(--ink-soft);
+      overflow-wrap: anywhere;
+    }
+    .clip-state.has-clip { color: var(--sage-deep); font-weight: 700; }
+    .clip-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .clip-actions button {
+      font-size: 0.75rem;
+      padding: 4px 10px;
+    }
+    .custom-form {
+      display: grid;
+      gap: 8px;
+    }
+    .custom-form label {
+      font-size: 0.84rem;
+    }
+    input[type="file"] { font: inherit; font-size: 0.8rem; max-width: 100%; }
+    .clip-status {
+      margin: 0;
+      font-size: 0.8rem;
+      color: var(--sage-deep);
+      font-weight: 700;
+      min-height: 1.2em;
+    }
+    .clip-status:empty { min-height: 0; }
+    .row > input[type="url"] { flex: 1 1 200px; width: auto; }
+    .warn { color: #8a5a1f; }
+    .check {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    .check input { margin-top: 0.35em; accent-color: var(--sage-deep); }
+    progress {
+      width: 100%;
+      height: 8px;
+      accent-color: var(--sage-deep);
+    }
+    .vv-panel {
+      display: grid;
+      gap: 12px;
+    }
+    a { color: var(--sage-deep); }
+
+    /* ---------- Footer ---------- */
+    .app-footer {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--ink-soft);
+    }
+    .app-footer p { margin: 0; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .message-card.is-calling { animation: none; background: var(--yellow-pale); }
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <h1>MyTime Anchor<small>叱らずに、そっと自分の時間へ</small></h1>
+      <div class="quick-toggles" role="group" aria-label="通知と音の切り替え">
+        <button type="button" class="toggle" id="notify-toggle" aria-pressed="false">🔔 通知オフ</button>
+        <button type="button" class="toggle" id="mute-toggle" aria-pressed="false">🔊 音あり</button>
+      </div>
+    </header>
+
+    <p class="status-line" id="status-line" role="status" aria-live="polite"></p>
+
+    <main>
+      <!-- 今日やりたいこと -->
+      <section class="card" aria-labelledby="task-heading">
+        <h2 id="task-heading"><label for="task-input">今日、自分のためにやりたいこと</label></h2>
+        <input type="text" id="task-input" name="task" placeholder="例：イラストのラフを描く" autocomplete="off" maxlength="60" aria-describedby="task-hint">
+        <p class="hint" id="task-hint">入力すると、声かけの中でこの内容に触れてくれます。</p>
+      </section>
+
+      <!-- タイマー -->
+      <section class="card timer" aria-labelledby="timer-heading">
+        <h2 id="timer-heading" class="visually-hidden">声かけタイマー</h2>
+        <p class="visually-hidden" id="countdown-label">次の声かけまでの残り時間</p>
+        <time class="countdown" id="countdown" role="timer" aria-labelledby="countdown-label" datetime="PT30M">30:00</time>
+        <p class="timer-state" id="timer-state">停止中</p>
+
+        <fieldset class="interval-picker">
+          <legend>声かけの間隔</legend>
+          <div class="chips">
+            <label class="chip"><input type="radio" name="interval" value="180"><span>3分</span></label>
+            <label class="chip"><input type="radio" name="interval" value="300"><span>5分</span></label>
+            <label class="chip"><input type="radio" name="interval" value="600"><span>10分</span></label>
+            <label class="chip"><input type="radio" name="interval" value="900"><span>15分</span></label>
+            <label class="chip"><input type="radio" name="interval" value="1800"><span>30分</span></label>
+            <label class="chip"><input type="radio" name="interval" value="2700"><span>45分</span></label>
+            <label class="chip"><input type="radio" name="interval" value="10"><span>10秒 <small>テスト</small></span></label>
+          </div>
+        </fieldset>
+
+        <div class="timer-controls">
+          <button type="button" class="btn-primary" id="start-pause">開始</button>
+          <button type="button" id="reset">リセット</button>
+        </div>
+      </section>
+
+      <!-- 声かけメッセージ -->
+      <section class="card message-card" id="message-card" aria-labelledby="message-heading">
+        <h2 id="message-heading">💬 声かけ</h2>
+        <blockquote class="message is-placeholder" id="message" aria-live="polite">
+          <p id="message-text">開始すると、ここにやさしい声かけが届きます。</p>
+          <time class="message-time" id="message-time" hidden></time>
+        </blockquote>
+        <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
+        <div class="responses" id="responses" role="group" aria-label="声かけへの応答" hidden>
+          <button type="button" class="btn-focus" id="btn-focus">今は自分時間！（＋30分）</button>
+          <button type="button" class="btn-return" id="btn-return">逸れてた！今戻る</button>
+        </div>
+      </section>
+
+      <!-- 今日の帰還ログ -->
+      <section class="card" aria-labelledby="log-heading">
+        <h2 class="log-heading" id="log-heading">今日の帰還ログ <time id="log-date"></time></h2>
+        <dl class="log-list">
+          <div class="log-item">
+            <dt>自分時間を守れた</dt>
+            <dd>
+              <span class="dots" id="focus-dots" aria-hidden="true"></span>
+              <data class="count" id="focus-count" value="0">0回</data>
+            </dd>
+          </div>
+          <div class="log-item">
+            <dt>逸れから戻れた</dt>
+            <dd>
+              <span class="dots" id="return-dots" aria-hidden="true"></span>
+              <data class="count" id="return-count" value="0">0回</data>
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <!-- 音声設定 -->
+      <section class="card" aria-label="音声設定">
+        <details class="settings">
+          <summary>音声設定</summary>
+          <form class="settings-body" id="settings-form" novalidate>
+            <div class="field">
+              <label for="voice-select">声の種類</label>
+              <select id="voice-select" name="voice">
+                <option value="">おまかせ（既定の日本語音声）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="volume">音量 <output for="volume" id="volume-out">70%</output></label>
+              <input type="range" id="volume" name="volume" min="0" max="1" step="0.05" value="0.7">
+            </div>
+            <div class="field">
+              <label for="rate">読み上げ速度 <output for="rate" id="rate-out">0.90</output></label>
+              <input type="range" id="rate" name="rate" min="0.7" max="1.3" step="0.05" value="0.9" aria-describedby="rate-hint">
+              <p class="hint" id="rate-hint">声の種類と速度はブラウザ読み上げにだけ反映されます。音量はカスタム音声にも反映されます。</p>
+            </div>
+            <div>
+              <button type="button" id="preview">▶ 試し聞き</button>
+            </div>
+          </form>
+        </details>
+      </section>
+
+      <!-- カスタム音声 -->
+      <section class="card" aria-label="カスタム音声">
+        <details class="settings" id="custom-audio">
+          <summary>カスタム音声（VOICEVOX・VoxCPM・wav）</summary>
+          <div class="settings-body">
+            <p class="hint">VOICEVOX や VoxCPM で作った音声ファイル（wav・mp3 など）を、セリフに割り当てて再生できます。ファイルはこのブラウザ内（IndexedDB）にだけ保存されます。</p>
+
+            <fieldset class="radio-list">
+              <legend>声かけに使う音声</legend>
+              <label><input type="radio" name="audio-mode" value="prefer-custom">カスタム音声を優先（音声のないセリフはブラウザ読み上げ）</label>
+              <label><input type="radio" name="audio-mode" value="custom-only">カスタム音声のあるセリフだけを使う</label>
+              <label><input type="radio" name="audio-mode" value="tts">ブラウザ読み上げだけを使う</label>
+            </fieldset>
+
+            <section class="sub-section" aria-labelledby="vv-heading">
+              <h3 id="vv-heading">VOICEVOX から生成</h3>
+              <p class="hint">起動中の VOICEVOX に接続して、セリフの音声をこの画面から直接作ります。セリフの文字は、指定した URL のエンジンにだけ送られます。</p>
+              <div class="field">
+                <label for="vv-url">エンジンの URL</label>
+                <div class="row">
+                  <input type="url" id="vv-url" name="vv-url" inputmode="url" autocomplete="off" spellcheck="false" aria-describedby="vv-url-warning">
+                  <button type="button" id="vv-connect">接続</button>
+                </div>
+                <p class="hint warn" id="vv-url-warning" hidden>このPCの外のアドレスです。セリフの文字がそのサーバーへ送信されます。</p>
+              </div>
+              <p class="hint" id="vv-file-hint" hidden>
+                このページをファイルとして直接開いている場合、VOICEVOX の初期設定では接続が拒否されます。
+                <a id="vv-setting-link" href="http://127.0.0.1:50021/setting" target="_blank" rel="noopener noreferrer">エンジン設定ページ</a>の「allow_origin」に <code>null</code> を追加して VOICEVOX を再起動するか、ローカルサーバー（<code>http://localhost</code>）経由でこのページを開いてください。
+              </p>
+              <p class="clip-status" id="vv-status" role="status" aria-live="polite"></p>
+
+              <div class="vv-panel" id="vv-panel" hidden>
+                <div class="field">
+                  <label for="vv-speaker">話者・スタイル</label>
+                  <select id="vv-speaker" name="vv-speaker"></select>
+                </div>
+                <div class="field">
+                  <label for="vv-speed">話速 <output for="vv-speed" id="vv-speed-out">1.00</output></label>
+                  <input type="range" id="vv-speed" name="vv-speed" min="0.5" max="1.5" step="0.05">
+                </div>
+                <div class="field">
+                  <label for="vv-pitch">音高 <output for="vv-pitch" id="vv-pitch-out">0.00</output></label>
+                  <input type="range" id="vv-pitch" name="vv-pitch" min="-0.15" max="0.15" step="0.01">
+                </div>
+                <div class="field">
+                  <label for="vv-intonation">抑揚 <output for="vv-intonation" id="vv-intonation-out">1.00</output></label>
+                  <input type="range" id="vv-intonation" name="vv-intonation" min="0" max="2" step="0.05">
+                </div>
+                <label class="check">
+                  <input type="checkbox" id="vv-live" aria-describedby="vv-live-hint">
+                  <span>「{task}」入りのセリフは、声かけのたびにその場で生成する</span>
+                </label>
+                <p class="hint" id="vv-live-hint">オンにすると、「今日やりたいこと」をその日の内容で読み上げます。VOICEVOX が起動していないときは、保存済みの音声かブラウザ読み上げに切り替えます。</p>
+                <div class="row">
+                  <button type="button" id="vv-preview">▶ 試し聞き</button>
+                  <button type="button" class="btn-primary" id="vv-gen-missing">音声のないセリフを生成</button>
+                  <button type="button" id="vv-gen-all">すべて生成し直す</button>
+                  <button type="button" id="vv-cancel" hidden>中止</button>
+                </div>
+                <progress id="vv-progress" max="1" value="0" hidden aria-label="生成の進み具合"></progress>
+                <p class="hint">保存される「{task}」入りのセリフは、生成した時点の「今日やりたいこと」で作られます。VOICEVOX の音声を公開・配布するときは、「VOICEVOX:キャラクター名」のクレジット表記など、各キャラクターの利用規約に従ってください。</p>
+              </div>
+            </section>
+
+            <section class="sub-section" aria-labelledby="bulk-heading">
+              <h3 id="bulk-heading">ファイルからまとめて取り込む</h3>
+              <div class="row">
+                <label class="file-button is-primary">音声ファイルを選ぶ
+                  <input type="file" id="bulk-input" class="visually-hidden" accept="audio/*,.wav" multiple aria-describedby="bulk-hint">
+                </label>
+                <button type="button" id="copy-lines">セリフ一覧をコピー</button>
+              </div>
+              <p class="hint" id="bulk-hint">ファイル名にセリフID（例：<code>A01.wav</code>）を入れるか、VOICEVOX で書き出したファイル名（セリフの冒頭が入る）のままなら、自動でセリフに割り当てます。</p>
+              <p class="hint">「セリフ一覧をコピー」は 1 行 1 セリフのテキストを書き出します。VOICEVOX の「テキスト読み込み」や VoxCPM の入力にそのまま使えます。</p>
+            </section>
+
+            <p class="clip-status" id="clip-status" role="status" aria-live="polite"></p>
+
+            <section class="sub-section" aria-labelledby="clips-heading">
+              <h3 id="clips-heading">セリフごとの音声</h3>
+              <div id="clip-groups"></div>
+              <p class="hint" id="storage-usage"></p>
+            </section>
+
+            <section class="sub-section" aria-labelledby="custom-line-heading">
+              <h3 id="custom-line-heading">オリジナルのセリフを追加</h3>
+              <form class="custom-form" id="custom-line-form">
+                <label for="custom-text">表示・通知するセリフ</label>
+                <input type="text" id="custom-text" name="custom-text" maxlength="100" required placeholder="例：深呼吸ひとつ。いまの自分に戻ろう。" aria-describedby="custom-text-hint">
+                <p class="hint" id="custom-text-hint"><code>{task}</code> と書くと「今日やりたいこと」に置き換わります。</p>
+                <label for="custom-file">音声ファイル（任意・なければブラウザ読み上げ）</label>
+                <input type="file" id="custom-file" name="custom-file" accept="audio/*,.wav">
+                <div><button type="submit">セリフを追加</button></div>
+              </form>
+            </section>
+          </div>
+        </details>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p><small>入力内容とログはこのブラウザ内（localStorage）にのみ保存され、外部には送信されません。</small></p>
+    </footer>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // ============================================================
+    // セリフマスター
+    // ============================================================
+    const MESSAGES = [
+      { id: 'A01', text: 'ちょっとひと息。いま、何をしてるところ？' },
+      { id: 'A02', text: 'いまの時間、自分のために使えてるかな？' },
+      { id: 'A03', text: 'いったん肩の力を抜いてみよう。いま画面に吸い込まれてない？' },
+      { id: 'A04', text: '少しだけ顔を上げて、遠くを3秒見てみてね。' },
+      { id: 'A05', text: 'いまやっていること、本当に今日やりたいことかな？' },
+      { id: 'B01', text: 'もし誰かのことでモヤモヤしてたら、それは相手の課題だよ。いったん閉じよう。' },
+      { id: 'B02', text: 'おっと、勝手におせっかいスイッチが入ってない？ はい、他人の人生会議は解散！' },
+      { id: 'B03', text: '人のために使おうとしているその優しさ、今は自分に返してあげよう。' },
+      { id: 'B04', text: '気になる連絡があっても、まずは10分だけ放置して大丈夫だよ。' },
+      { id: 'B05', text: '情報収集はおしまい。画面を閉じて、お茶か伸びをしよう。' },
+      { id: 'C01', text: '今日やりたかった「{task}」、1分だけ触ってみない？' },
+      { id: 'C02', text: 'もし道草してたら、「{task}」の世界に戻っておいで。' },
+      { id: 'C03', text: '完璧にやらなくて大丈夫。「{task}」の最初の一歩だけ開いてみよう。' },
+      { id: 'C04', text: 'そろそろ自分の時間だよ。手帳か「{task}」、どっちにする？' },
+      { id: 'C05', text: 'せっかくの今日だもん、少しだけでも「{task}」を楽しもうよ。' },
+      { id: 'D01', text: 'もし今、自分の好きなことに集中できてるなら最高！ そのまま続けてね。' },
+      { id: 'D02', text: 'いいペースで進めてるなら、延長ボタンを押してそのままで大丈夫だよ。' },
+      { id: 'D03', text: 'いま頑張ってるね。水分ひと口だけ飲んで、また続けよう。' },
+      { id: 'D04', text: '自分の時間を大事にできててえらい。その調子！' },
+      { id: 'D05', text: '順調ならそのままゴー。疲れてたら、ここで3分だけ休憩しよう。' },
+    ];
+
+    const EXTEND_SECONDS = 30 * 60;
+    const CHIME_TO_SPEECH_MS = 500;
+    const MAX_DOTS = 20;
+    const STORAGE_KEY = 'mytime_anchor_state_v1';
+
+    // ============================================================
+    // 状態と永続化
+    // ============================================================
+    const DEFAULT_STATE = {
+      task: '',
+      intervalSeconds: 1800,
+      muted: false,
+      notificationsEnabled: false,
+      audioMode: 'prefer-custom',  // 'prefer-custom' | 'custom-only' | 'tts'
+      voiceSettings: { voiceName: '', volume: 0.7, rate: 0.9 },
+      lastMessageId: '',
+      customMessages: [],          // [{ id: 'U...', text: '...' }]（音声本体は IndexedDB）
+      voicevox: {
+        url: 'http://127.0.0.1:50021',
+        speakerId: null,           // /speakers のスタイル id
+        speakerLabel: '',
+        speedScale: 1.0,
+        pitchScale: 0.0,
+        intonationScale: 1.0,
+        liveTask: true,            // {task} 入りセリフを声かけ時に生成する
+      },
+      dailyLogs: {},
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredCloneSafe(DEFAULT_STATE);
+        const saved = JSON.parse(raw);
+        return {
+          ...structuredCloneSafe(DEFAULT_STATE),
+          ...saved,
+          voiceSettings: { ...DEFAULT_STATE.voiceSettings, ...(saved.voiceSettings || {}) },
+          voicevox: { ...DEFAULT_STATE.voicevox, ...(saved.voicevox || {}) },
+          customMessages: Array.isArray(saved.customMessages)
+            ? saved.customMessages.filter((m) => m && typeof m.id === 'string' && typeof m.text === 'string')
+            : [],
+          dailyLogs: { ...(saved.dailyLogs || {}) },
+        };
+      } catch (e) {
+        return structuredCloneSafe(DEFAULT_STATE);
+      }
+    }
+
+    function structuredCloneSafe(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        setStatus('設定を保存できませんでした（ブラウザの保存領域を確認してください）。');
+      }
+    }
+
+    const state = loadState();
+
+    // タイマーの実行時状態（保存しない）
+    const timer = {
+      status: 'idle',          // 'idle' | 'running' | 'paused'
+      targetTimestamp: 0,      // 終了予定時刻（Date.now() 基準）
+      remainingMs: state.intervalSeconds * 1000,
+    };
+
+    // ============================================================
+    // DOM 参照
+    // ============================================================
+    const $ = (id) => document.getElementById(id);
+    const el = {
+      status: $('status-line'),
+      notifyToggle: $('notify-toggle'),
+      muteToggle: $('mute-toggle'),
+      taskInput: $('task-input'),
+      countdown: $('countdown'),
+      timerState: $('timer-state'),
+      intervalRadios: document.querySelectorAll('input[name="interval"]'),
+      startPause: $('start-pause'),
+      reset: $('reset'),
+      messageCard: $('message-card'),
+      message: $('message'),
+      messageText: $('message-text'),
+      messageTime: $('message-time'),
+      feedback: $('feedback'),
+      responses: $('responses'),
+      btnFocus: $('btn-focus'),
+      btnReturn: $('btn-return'),
+      logDate: $('log-date'),
+      focusDots: $('focus-dots'),
+      focusCount: $('focus-count'),
+      returnDots: $('return-dots'),
+      returnCount: $('return-count'),
+      voiceSelect: $('voice-select'),
+      volume: $('volume'),
+      volumeOut: $('volume-out'),
+      rate: $('rate'),
+      rateOut: $('rate-out'),
+      preview: $('preview'),
+      settingsForm: $('settings-form'),
+      audioModeRadios: document.querySelectorAll('input[name="audio-mode"]'),
+      bulkInput: $('bulk-input'),
+      copyLines: $('copy-lines'),
+      clipStatus: $('clip-status'),
+      clipGroups: $('clip-groups'),
+      storageUsage: $('storage-usage'),
+      customForm: $('custom-line-form'),
+      customText: $('custom-text'),
+      customFile: $('custom-file'),
+      vvUrl: $('vv-url'),
+      vvUrlWarning: $('vv-url-warning'),
+      vvConnect: $('vv-connect'),
+      vvFileHint: $('vv-file-hint'),
+      vvSettingLink: $('vv-setting-link'),
+      vvStatus: $('vv-status'),
+      vvPanel: $('vv-panel'),
+      vvSpeaker: $('vv-speaker'),
+      vvSpeed: $('vv-speed'),
+      vvSpeedOut: $('vv-speed-out'),
+      vvPitch: $('vv-pitch'),
+      vvPitchOut: $('vv-pitch-out'),
+      vvIntonation: $('vv-intonation'),
+      vvIntonationOut: $('vv-intonation-out'),
+      vvLive: $('vv-live'),
+      vvPreview: $('vv-preview'),
+      vvGenMissing: $('vv-gen-missing'),
+      vvGenAll: $('vv-gen-all'),
+      vvCancel: $('vv-cancel'),
+      vvProgress: $('vv-progress'),
+    };
+
+    let statusTimer = 0;
+    function setStatus(text, ms = 5000) {
+      el.status.textContent = text;
+      clearTimeout(statusTimer);
+      if (text && ms) statusTimer = setTimeout(() => { el.status.textContent = ''; }, ms);
+    }
+
+    // ============================================================
+    // 日付ユーティリティ
+    // ============================================================
+    function todayKey(d = new Date()) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatMMSS(ms) {
+      const totalSec = Math.max(0, Math.ceil(ms / 1000));
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function isoDuration(ms) {
+      const totalSec = Math.max(0, Math.ceil(ms / 1000));
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec % 60;
+      return `PT${m}M${s}S`;
+    }
+
+    // ============================================================
+    // 音声：予鈴音（Web Audio API）
+    // ============================================================
+    let audioCtx = null;
+
+    function ensureAudioContext() {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function playChime() {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const peak = Math.max(0.0001, state.voiceSettings.volume * 0.16);
+
+      const master = ctx.createGain();
+      master.gain.value = 1;
+      master.connect(ctx.destination);
+
+      // C5・E5・G5 の柔らかい和音を少しずつずらして鳴らす
+      [523.25, 659.25, 783.99].forEach((freq, i) => {
+        const start = now + i * 0.06;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(peak, start + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.75);
+        osc.connect(gain).connect(master);
+        osc.start(start);
+        osc.stop(start + 0.8);
+      });
+    }
+
+    // ============================================================
+    // 音声：読み上げ（Web Speech API）
+    // ============================================================
+    const speechSupported = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+    let jaVoices = [];
+    let currentUtterance = null; // GC で読み上げが途切れるのを防ぐため参照を保持
+
+    function loadVoices() {
+      if (!speechSupported) return;
+      const all = window.speechSynthesis.getVoices();
+      jaVoices = all.filter((v) => /^ja([-_]|$)/i.test(v.lang));
+      renderVoiceOptions();
+    }
+
+    function renderVoiceOptions() {
+      const select = el.voiceSelect;
+      const saved = state.voiceSettings.voiceName;
+      select.replaceChildren();
+      const auto = new Option('おまかせ（既定の日本語音声）', '');
+      select.add(auto);
+      jaVoices.forEach((v) => {
+        select.add(new Option(`${v.name}${v.localService ? '' : '（オンライン）'}`, v.name));
+      });
+      if (saved && jaVoices.some((v) => v.name === saved)) {
+        select.value = saved;
+      } else {
+        select.value = '';
+      }
+      if (speechSupported && jaVoices.length === 0) {
+        select.options[0].textContent = 'おまかせ（日本語音声を読み込み中／未検出）';
+      }
+    }
+
+    function pickVoice() {
+      const name = state.voiceSettings.voiceName;
+      return jaVoices.find((v) => v.name === name) || jaVoices[0] || null;
+    }
+
+    function primeSpeech() {
+      // ユーザー操作のイベント内で一度呼んでおくことで、以後の自動読み上げを許可させる
+      if (!speechSupported) return;
+      try {
+        const u = new SpeechSynthesisUtterance(' ');
+        u.volume = 0;
+        u.lang = 'ja-JP';
+        window.speechSynthesis.speak(u);
+      } catch (e) { /* noop */ }
+    }
+
+    function cancelSpeech() {
+      if (speechSupported) window.speechSynthesis.cancel();
+    }
+
+    function speak(text) {
+      if (!speechSupported) {
+        setStatus('このブラウザは読み上げ（Web Speech API）に対応していません。');
+        return;
+      }
+      cancelSpeech();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ja-JP';
+      const voice = pickVoice();
+      if (voice) u.voice = voice;
+      u.volume = state.voiceSettings.volume;
+      u.rate = state.voiceSettings.rate;
+      u.pitch = 1;
+      u.onend = () => { if (currentUtterance === u) currentUtterance = null; };
+      currentUtterance = u;
+      window.speechSynthesis.speak(u);
+    }
+
+    // ============================================================
+    // カスタム音声（VOICEVOX・VoxCPM・wav など）
+    //   メタ情報と音声データは IndexedDB に保存（localStorage は容量が小さいため）
+    // ============================================================
+    const AUDIO_MODES = ['prefer-custom', 'custom-only', 'tts'];
+    const MAX_CLIP_BYTES = 20 * 1024 * 1024;
+    const CATEGORIES = [
+      { key: 'A', label: 'A：基本チェック' },
+      { key: 'B', label: 'B：管轄外スイッチ' },
+      { key: 'C', label: 'C：自分時間へ招待（{task} 入り）' },
+      { key: 'D', label: 'D：フロー保護・肯定' },
+      { key: 'U', label: 'オリジナルのセリフ' },
+    ];
+
+    const AudioStore = (() => {
+      const DB_NAME = 'mytime_anchor_audio_v1';
+      const STORE = 'clips';
+      let dbPromise = null;
+
+      function open() {
+        if (dbPromise) return dbPromise;
+        dbPromise = new Promise((resolve, reject) => {
+          if (!('indexedDB' in window)) { reject(new Error('IndexedDB 非対応')); return; }
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' });
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        return dbPromise;
+      }
+
+      function run(mode, fn) {
+        return open().then((db) => new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE, mode);
+          const req = fn(tx.objectStore(STORE));
+          tx.oncomplete = () => resolve(req ? req.result : undefined);
+          tx.onerror = () => reject(tx.error);
+          tx.onabort = () => reject(tx.error);
+        }));
+      }
+
+      return {
+        getAll: () => run('readonly', (s) => s.getAll()),
+        put: (record) => run('readwrite', (s) => s.put(record)),
+        remove: (id) => run('readwrite', (s) => s.delete(id)),
+      };
+    })();
+
+    const clipMeta = new Map();    // id -> { name, size, duration }
+    const clipRaw = new Map();     // id -> ArrayBuffer（元ファイル）
+    const clipBuffers = new Map(); // id -> AudioBuffer（デコード済みキャッシュ）
+    let audioStoreAvailable = true;
+    let currentSource = null;
+
+    function allMessages() {
+      return MESSAGES.concat(state.customMessages);
+    }
+
+    function categoryOf(id) {
+      return /^[A-D]\d\d$/.test(id) ? id[0] : 'U';
+    }
+
+    function hasClip(id) {
+      return clipMeta.has(id);
+    }
+
+    function shouldUseClip(id) {
+      return state.audioMode !== 'tts' && hasClip(id);
+    }
+
+    async function decodeArrayBuffer(raw) {
+      const ctx = ensureAudioContext();
+      if (!ctx) throw new Error('このブラウザは Web Audio API に対応していません');
+      // decodeAudioData は渡したバッファを使えなくするため、コピーを渡す
+      return ctx.decodeAudioData(raw.slice(0));
+    }
+
+    async function getClipBuffer(id) {
+      if (clipBuffers.has(id)) return clipBuffers.get(id);
+      const raw = clipRaw.get(id);
+      if (!raw) throw new Error('音声データが見つかりません');
+      const buffer = await decodeArrayBuffer(raw);
+      clipBuffers.set(id, buffer);
+      return buffer;
+    }
+
+    function stopClip() {
+      if (!currentSource) return;
+      try { currentSource.stop(); } catch (e) { /* 既に停止済み */ }
+      currentSource = null;
+    }
+
+    async function playClip(id) {
+      playBuffer(await getClipBuffer(id));
+    }
+
+    function playBuffer(buffer) {
+      const ctx = ensureAudioContext();
+      stopClip();
+      const src = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      src.buffer = buffer;
+      gain.gain.value = state.voiceSettings.volume;
+      src.connect(gain).connect(ctx.destination);
+      src.onended = () => { if (currentSource === src) currentSource = null; };
+      currentSource = src;
+      src.start();
+    }
+
+    // セリフを「その場で生成した VOICEVOX 音声」「保存済みカスタム音声」「ブラウザ読み上げ」の順に試して再生する
+    let voiceToken = 0; // 停止や新しい声かけで古い再生要求を無効にするための番号
+
+    async function voiceOut(msg, token, livePromise) {
+      if (token !== voiceToken) return;
+      if (livePromise) {
+        try {
+          const buffer = await livePromise;
+          if (token !== voiceToken) return;
+          playBuffer(buffer);
+          return;
+        } catch (e) {
+          if (token !== voiceToken) return;
+          if (e instanceof VvError && (e.kind === 'network' || e.kind === 'forbidden')) markVvDisconnected();
+        }
+      }
+      if (shouldUseClip(msg.id)) {
+        playClip(msg.id).catch(() => {
+          if (token !== voiceToken) return;
+          setStatus('カスタム音声を再生できなかったため、読み上げに切り替えました。');
+          speak(msg.text);
+        });
+      } else {
+        speak(msg.text);
+      }
+    }
+
+    let speakTimer = 0;
+    function stopAllVoice() {
+      voiceToken++;
+      clearTimeout(speakTimer);
+      cancelSpeech();
+      stopClip();
+    }
+
+    function chimeThenVoice(msg) {
+      stopAllVoice();
+      const token = voiceToken;
+      // 予鈴音と並行して VOICEVOX の生成を始め、待ち時間を短くする
+      let live = null;
+      if (shouldGenerateLive(msg)) {
+        live = vvSynthesize(msg.text, { timeoutMs: 10000 }).then(decodeArrayBuffer);
+        live.catch(() => {}); // 未処理エラーの警告を防ぐ（失敗時は voiceOut 側で切り替える）
+      }
+      playChime();
+      speakTimer = setTimeout(() => voiceOut(msg, token, live), CHIME_TO_SPEECH_MS);
+    }
+
+    // ============================================================
+    // VOICEVOX エンジン連携（/speakers → /audio_query → /synthesis）
+    // ============================================================
+    class VvError extends Error {
+      constructor(kind, detail) {
+        super(detail || kind);
+        this.kind = kind; // 'network' | 'forbidden' | 'timeout' | 'aborted' | 'http' | 'config'
+      }
+    }
+
+    const vv = {
+      connected: false,
+      speakers: [],   // [{ name, styles: [{ name, id }] }]
+      busy: false,
+      abort: null,
+    };
+
+    function vvBase() {
+      return state.voicevox.url.trim().replace(/\/+$/, '');
+    }
+
+    function vvIsLocalUrl() {
+      try {
+        const host = new URL(vvBase()).hostname;
+        return ['localhost', '127.0.0.1', '[::1]', '::1'].includes(host) || host.endsWith('.localhost');
+      } catch (e) {
+        return true; // URL として不正な場合は警告ではなく接続エラーで知らせる
+      }
+    }
+
+    async function vvFetch(path, { method = 'GET', headers, body, signal, timeoutMs = 30000 } = {}) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      if (signal) {
+        if (signal.aborted) ctrl.abort();
+        else signal.addEventListener('abort', () => ctrl.abort(), { once: true });
+      }
+      try {
+        const res = await fetch(vvBase() + path, { method, headers, body, signal: ctrl.signal });
+        if (res.status === 403) throw new VvError('forbidden');
+        if (!res.ok) throw new VvError('http', `HTTP ${res.status}`);
+        return res;
+      } catch (e) {
+        if (e instanceof VvError) throw e;
+        if (signal && signal.aborted) throw new VvError('aborted');
+        if (e.name === 'AbortError') throw new VvError('timeout');
+        throw new VvError('network');
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function vvErrorMessage(e) {
+      if (!(e instanceof VvError)) return e && e.message ? e.message : '不明なエラーが起きました。';
+      switch (e.kind) {
+        case 'aborted': return '中止しました。';
+        case 'timeout': return 'VOICEVOX から応答がありませんでした（時間切れ）。';
+        case 'http': return `VOICEVOX がエラーを返しました（${e.message}）。`;
+        case 'config': return e.message;
+        default: {
+          let text = e.kind === 'forbidden'
+            ? 'VOICEVOX に接続を拒否されました。'
+            : 'VOICEVOX に接続できませんでした。VOICEVOX が起動しているか、URL が正しいか確認してください。';
+          if (location.protocol === 'file:') text += ' ファイルとして直接開いている場合は、下の案内の設定が必要です。';
+          return text;
+        }
+      }
+    }
+
+    let vvStatusTimer = 0;
+    function setVvStatus(text, ms = 10000) {
+      el.vvStatus.textContent = text;
+      clearTimeout(vvStatusTimer);
+      if (text && ms) vvStatusTimer = setTimeout(() => { el.vvStatus.textContent = ''; }, ms);
+    }
+
+    function markVvDisconnected() {
+      if (!vv.connected) return;
+      vv.connected = false;
+      renderVv();
+      renderClipList();
+      setVvStatus('VOICEVOX との接続が切れました。起動してから「接続」を押してください。', 0);
+    }
+
+    async function vvConnect({ quiet = false } = {}) {
+      if (!quiet) setVvStatus('接続中…', 0);
+      el.vvConnect.disabled = true;
+      try {
+        const res = await vvFetch('/speakers', { timeoutMs: 8000 });
+        const list = await res.json();
+        // 読み上げ用（talk / streaming_talk）だけを残し、歌唱用（sing・frame_decode など）は除く
+        vv.speakers = (Array.isArray(list) ? list : [])
+          .map((s) => ({
+            name: String(s.name || ''),
+            styles: (s.styles || [])
+              .filter((st) => typeof st.id === 'number' && (!st.type || /talk/.test(st.type)))
+              .map((st) => ({ name: String(st.name || ''), id: st.id })),
+          }))
+          .filter((s) => s.styles.length);
+        if (!vv.speakers.length) throw new VvError('config', 'VOICEVOX に読み上げ用の話者が見つかりませんでした。');
+        let version = '';
+        try {
+          version = await (await vvFetch('/version', { timeoutMs: 3000 })).json();
+        } catch (e) { /* バージョンは表示用なので失敗しても続ける */ }
+        vv.connected = true;
+        renderVvSpeakers();
+        setVvStatus(`VOICEVOX${version ? ` ${version}` : ''} に接続しました（話者 ${vv.speakers.length} 人）。`);
+      } catch (e) {
+        vv.connected = false;
+        if (!quiet) setVvStatus(vvErrorMessage(e), 0);
+      } finally {
+        el.vvConnect.disabled = false;
+      }
+      renderVv();
+      renderClipList();
+    }
+
+    function findVvStyle(id) {
+      for (const sp of vv.speakers) {
+        const st = sp.styles.find((s) => s.id === id);
+        if (st) return { speaker: sp, style: st };
+      }
+      return null;
+    }
+
+    function renderVvSpeakers() {
+      const select = el.vvSpeaker;
+      select.replaceChildren();
+      vv.speakers.forEach((sp) => {
+        const group = document.createElement('optgroup');
+        group.label = sp.name;
+        sp.styles.forEach((st) => group.appendChild(new Option(`${sp.name}（${st.name}）`, String(st.id))));
+        select.appendChild(group);
+      });
+      let found = findVvStyle(state.voicevox.speakerId);
+      if (!found) found = { speaker: vv.speakers[0], style: vv.speakers[0].styles[0] };
+      select.value = String(found.style.id);
+      setVvSpeaker(found);
+    }
+
+    function setVvSpeaker(found) {
+      state.voicevox.speakerId = found.style.id;
+      state.voicevox.speakerLabel = `${found.speaker.name}（${found.style.name}）`;
+      saveState();
+    }
+
+    async function vvSynthesize(text, { signal, timeoutMs = 30000 } = {}) {
+      const id = state.voicevox.speakerId;
+      if (id == null) throw new VvError('config', '話者が選ばれていません。');
+      const qRes = await vvFetch(
+        `/audio_query?speaker=${encodeURIComponent(id)}&text=${encodeURIComponent(text)}`,
+        { method: 'POST', signal, timeoutMs },
+      );
+      const query = await qRes.json();
+      query.speedScale = state.voicevox.speedScale;
+      query.pitchScale = state.voicevox.pitchScale;
+      query.intonationScale = state.voicevox.intonationScale;
+      const sRes = await vvFetch(`/synthesis?speaker=${encodeURIComponent(id)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(query),
+        signal,
+        timeoutMs,
+      });
+      return sRes.arrayBuffer();
+    }
+
+    function shouldGenerateLive(msg) {
+      return vv.connected
+        && state.voicevox.liveTask
+        && state.voicevox.speakerId != null
+        && state.audioMode !== 'tts'
+        && Boolean(currentTask())
+        && msg.template.includes('{task}');
+    }
+
+    function textForGeneration(msg) {
+      return msg.text.replaceAll('{task}', currentTask() || 'やりたいこと');
+    }
+
+    function labelOf(id) {
+      return categoryOf(id) === 'U' ? 'オリジナルのセリフ' : id;
+    }
+
+    async function vvGenerateBatch(ids) {
+      if (vv.busy || !ids.length) return;
+      vv.busy = true;
+      vv.abort = new AbortController();
+      const signal = vv.abort.signal;
+      ensureAudioContext();
+      el.vvProgress.max = ids.length;
+      el.vvProgress.value = 0;
+      el.vvProgress.hidden = false;
+      renderVv();
+      renderClipList();
+
+      let done = 0;
+      const failed = [];
+      let lastError = null;
+      for (const id of ids) {
+        if (signal.aborted) break;
+        const msg = allMessages().find((m) => m.id === id);
+        if (!msg) continue;
+        setVvStatus(`生成中… ${done + failed.length + 1} / ${ids.length}（${labelOf(id)}）`, 0);
+        try {
+          const data = await vvSynthesize(textForGeneration(msg), { signal });
+          const file = new File([data], `VOICEVOX_${state.voicevox.speakerLabel}_${id}.wav`, { type: 'audio/wav' });
+          await saveClip(id, file);
+          done++;
+          renderClipList();
+        } catch (e) {
+          if (e instanceof VvError && e.kind === 'aborted') break;
+          failed.push(id);
+          lastError = e;
+          // 接続そのものができないときは残りも失敗するので打ち切る
+          if (e instanceof VvError && (e.kind === 'network' || e.kind === 'forbidden')) break;
+        }
+        el.vvProgress.value = done + failed.length;
+      }
+
+      const aborted = signal.aborted;
+      vv.busy = false;
+      vv.abort = null;
+      el.vvProgress.hidden = true;
+      if (lastError instanceof VvError && (lastError.kind === 'network' || lastError.kind === 'forbidden')) {
+        vv.connected = false;
+      }
+      renderVv();
+      renderClipList();
+
+      const parts = [`${done} 件の音声を生成しました。`];
+      if (aborted) parts.push('途中で中止しました。');
+      if (failed.length) parts.push(`${failed.length} 件は失敗しました：${vvErrorMessage(lastError)}`);
+      setVvStatus(parts.join(' '), failed.length ? 0 : 10000);
+    }
+
+    async function vvPreview() {
+      unlockAudio();
+      stopAllVoice();
+      const token = voiceToken;
+      el.vvPreview.disabled = true;
+      setVvStatus('試し聞きの音声を生成中…', 0);
+      try {
+        const sample = currentTask()
+          ? `今日やりたかった「${currentTask()}」、1分だけ触ってみない？`
+          : 'いまの時間、自分のために使えてるかな？';
+        const buffer = await decodeArrayBuffer(await vvSynthesize(sample, { timeoutMs: 30000 }));
+        if (token === voiceToken) playBuffer(buffer);
+        setVvStatus(`${state.voicevox.speakerLabel} で再生しています。`);
+      } catch (e) {
+        setVvStatus(vvErrorMessage(e), 0);
+        if (e instanceof VvError && (e.kind === 'network' || e.kind === 'forbidden')) markVvDisconnected();
+      } finally {
+        el.vvPreview.disabled = false;
+      }
+    }
+
+    function renderVvSettings() {
+      const v = state.voicevox;
+      el.vvUrl.value = v.url;
+      el.vvSpeed.value = String(v.speedScale);
+      el.vvPitch.value = String(v.pitchScale);
+      el.vvIntonation.value = String(v.intonationScale);
+      el.vvSpeedOut.value = v.speedScale.toFixed(2);
+      el.vvPitchOut.value = v.pitchScale.toFixed(2);
+      el.vvIntonationOut.value = v.intonationScale.toFixed(2);
+      el.vvLive.checked = v.liveTask;
+    }
+
+    function renderVv() {
+      el.vvPanel.hidden = !vv.connected;
+      el.vvConnect.textContent = vv.connected ? '再接続' : '接続';
+      el.vvUrlWarning.hidden = vvIsLocalUrl();
+      el.vvFileHint.hidden = location.protocol !== 'file:' || vv.connected;
+      el.vvSettingLink.href = `${vvBase() || 'http://127.0.0.1:50021'}/setting`;
+      [el.vvPreview, el.vvGenMissing, el.vvGenAll, el.vvSpeaker, el.vvConnect, el.vvUrl]
+        .forEach((node) => { node.disabled = vv.busy; });
+      el.vvCancel.hidden = !vv.busy;
+    }
+
+    async function saveClip(id, file) {
+      if (!audioStoreAvailable) throw new Error('この環境ではカスタム音声を保存できません');
+      if (file.size > MAX_CLIP_BYTES) throw new Error(`「${file.name}」は大きすぎます（20MB まで）`);
+      const raw = await file.arrayBuffer();
+      let buffer;
+      try {
+        buffer = await decodeArrayBuffer(raw);
+      } catch (e) {
+        throw new Error(`「${file.name}」は再生できない形式でした`);
+      }
+      const record = {
+        id,
+        name: file.name,
+        type: file.type,
+        size: file.size,
+        duration: buffer.duration,
+        data: raw,
+        updatedAt: Date.now(),
+      };
+      await AudioStore.put(record);
+      clipMeta.set(id, { name: record.name, size: record.size, duration: record.duration });
+      clipRaw.set(id, raw);
+      clipBuffers.set(id, buffer);
+    }
+
+    async function removeClip(id) {
+      if (currentSource) stopClip();
+      await AudioStore.remove(id);
+      clipMeta.delete(id);
+      clipRaw.delete(id);
+      clipBuffers.delete(id);
+    }
+
+    // ---------- ファイル名からセリフを推定 ----------
+    function normalizeForMatch(s) {
+      return s.normalize('NFKC').replace(/[^\p{L}\p{N}]/gu, '');
+    }
+
+    function matchFileToMessage(fileName) {
+      const base = fileName.replace(/\.[^.]+$/, '').normalize('NFKC');
+      // 1) ファイル名にセリフID（A01〜D05）が含まれている
+      const idHit = base.match(/(?:^|[^A-Za-z0-9])([A-Da-d]0[1-5])(?![0-9])/);
+      if (idHit) return idHit[1].toUpperCase();
+      // 2) VOICEVOX の書き出し名など、セリフの冒頭がファイル名に含まれている
+      const normBase = normalizeForMatch(base);
+      const task = currentTask() || 'やりたいこと';
+      let bestId = null;
+      let bestLen = 0;
+      for (const m of allMessages()) {
+        const t = normalizeForMatch(m.text.replaceAll('{task}', task));
+        for (let len = Math.min(t.length, 40); len >= 6; len--) {
+          if (normBase.includes(t.slice(0, len))) {
+            if (len > bestLen) { bestId = m.id; bestLen = len; }
+            break;
+          }
+        }
+      }
+      return bestId;
+    }
+
+    let clipStatusTimer = 0;
+    function setClipStatus(text, ms = 10000) {
+      el.clipStatus.textContent = text;
+      clearTimeout(clipStatusTimer);
+      if (text && ms) clipStatusTimer = setTimeout(() => { el.clipStatus.textContent = ''; }, ms);
+    }
+
+    async function importFiles(files) {
+      const assigned = [];
+      const unmatched = [];
+      const failed = [];
+      for (const file of files) {
+        const id = matchFileToMessage(file.name);
+        if (!id) { unmatched.push(file.name); continue; }
+        try {
+          await saveClip(id, file);
+          assigned.push(id);
+        } catch (e) {
+          failed.push(e.message);
+        }
+      }
+      renderClipList();
+      const parts = [];
+      if (assigned.length) parts.push(`${assigned.length} 件を割り当てました（${assigned.join('・')}）。`);
+      if (unmatched.length) parts.push(`セリフが分からなかったファイル：${unmatched.join('、')}（各セリフの「音声を選ぶ」から設定できます）。`);
+      if (failed.length) parts.push(failed.join(' '));
+      setClipStatus(parts.join(' ') || 'ファイルが選ばれていません。', 15000);
+    }
+
+    async function copyLines() {
+      const task = currentTask() || 'やりたいこと';
+      const text = allMessages().map((m) => m.text.replaceAll('{task}', task)).join('\n');
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      setClipStatus(`${allMessages().length} 行のセリフをコピーしました。`
+        + (currentTask() ? '' : '（{task} は「やりたいこと」に置き換えています）'));
+    }
+
+    // ---------- 一覧の描画 ----------
+    function formatBytes(bytes) {
+      if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))}KB`;
+      return `${(bytes / 1024 / 1024).toFixed(1)}MB`;
+    }
+
+    function makeButton(text, action, label) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      b.dataset.action = action;
+      if (label) b.setAttribute('aria-label', label);
+      return b;
+    }
+
+    function renderClipItem(m, task) {
+      const li = document.createElement('li');
+      li.className = 'clip-item';
+      li.dataset.id = m.id;
+      const isCustom = categoryOf(m.id) === 'U';
+      const name = isCustom ? 'オリジナルのセリフ' : `セリフ ${m.id}`;
+
+      const head = document.createElement('div');
+      head.className = 'clip-head';
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = isCustom ? '自作' : m.id;
+      const text = document.createElement('p');
+      text.className = 'clip-text';
+      text.textContent = task ? m.text.replaceAll('{task}', task) : m.text;
+      head.append(badge, text);
+
+      const meta = clipMeta.get(m.id);
+      const stateLine = document.createElement('p');
+      stateLine.className = 'clip-state';
+      if (meta) {
+        stateLine.classList.add('has-clip');
+        stateLine.textContent = `🎵 ${meta.name}（${meta.duration.toFixed(1)}秒・${formatBytes(meta.size)}）`;
+      } else {
+        stateLine.textContent = '音声なし（ブラウザ読み上げ）';
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'clip-actions';
+      const pick = document.createElement('label');
+      pick.className = 'file-button is-mini';
+      pick.append(meta ? '差し替え' : '音声を選ぶ');
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'audio/*,.wav';
+      input.className = 'visually-hidden';
+      input.disabled = !audioStoreAvailable;
+      input.setAttribute('aria-label', `${name}の音声ファイルを選ぶ`);
+      pick.append(input);
+      actions.append(pick);
+      if (vv.connected) {
+        const gen = makeButton(meta ? 'VOICEVOXで作り直す' : 'VOICEVOXで生成', 'vv-generate', `${name}の音声をVOICEVOXで生成`);
+        gen.disabled = vv.busy || !audioStoreAvailable;
+        actions.append(gen);
+      }
+      actions.append(makeButton('▶ 再生', 'play', `${name}を再生`));
+      if (meta) actions.append(makeButton('音声を外す', 'remove-clip', `${name}の音声を外す`));
+      if (isCustom) actions.append(makeButton('セリフを削除', 'delete-line', `${name}「${m.text}」を削除`));
+
+      li.append(head, stateLine, actions);
+      return li;
+    }
+
+    function renderClipList() {
+      const task = currentTask();
+      const frag = document.createDocumentFragment();
+      CATEGORIES.forEach((cat) => {
+        const items = allMessages().filter((m) => categoryOf(m.id) === cat.key);
+        if (!items.length) return;
+        const group = document.createElement('section');
+        group.className = 'clip-group';
+        const h = document.createElement('h4');
+        h.textContent = cat.label;
+        const ul = document.createElement('ul');
+        ul.className = 'clip-list';
+        items.forEach((m) => ul.appendChild(renderClipItem(m, task)));
+        group.append(h, ul);
+        frag.appendChild(group);
+      });
+      el.clipGroups.replaceChildren(frag);
+
+      let total = 0;
+      clipMeta.forEach((meta) => { total += meta.size; });
+      el.storageUsage.textContent = clipMeta.size
+        ? `保存中のカスタム音声：${clipMeta.size} 件・${formatBytes(total)}`
+        : 'カスタム音声はまだありません。';
+    }
+
+    function initAudioStore() {
+      renderClipList();
+      AudioStore.getAll()
+        .then((records) => {
+          const knownIds = new Set(allMessages().map((m) => m.id));
+          (records || []).forEach((r) => {
+            if (!r || !r.data || !knownIds.has(r.id)) return;
+            clipMeta.set(r.id, { name: r.name, size: r.size, duration: r.duration || 0 });
+            clipRaw.set(r.id, r.data);
+          });
+          renderClipList();
+        })
+        .catch(() => {
+          audioStoreAvailable = false;
+          el.bulkInput.disabled = true;
+          el.customFile.disabled = true;
+          renderClipList();
+          setClipStatus('このブラウザ環境ではカスタム音声を保存できません（IndexedDB が使えません）。', 0);
+        });
+    }
+
+    // ============================================================
+    // デスクトップ通知（Web Notifications API）
+    // ============================================================
+    const notifySupported = 'Notification' in window;
+
+    function notificationsActive() {
+      return notifySupported && state.notificationsEnabled && Notification.permission === 'granted';
+    }
+
+    function showNotification(text) {
+      if (!notificationsActive()) return;
+      try {
+        const n = new Notification('MyTime Anchor', {
+          body: text,
+          tag: 'mytime-anchor',
+          renotify: true,
+        });
+        n.onclick = () => { window.focus(); n.close(); };
+      } catch (e) { /* 一部環境では new Notification が使えない */ }
+    }
+
+    async function onNotifyToggle() {
+      if (!notifySupported) {
+        setStatus('このブラウザはデスクトップ通知に対応していません。');
+        return;
+      }
+      if (state.notificationsEnabled) {
+        state.notificationsEnabled = false;
+        saveState();
+        renderToggles();
+        setStatus('デスクトップ通知をオフにしました。');
+        return;
+      }
+      let permission = Notification.permission;
+      if (permission === 'default') {
+        try {
+          permission = await Notification.requestPermission();
+        } catch (e) {
+          permission = Notification.permission;
+        }
+      }
+      if (permission === 'granted') {
+        state.notificationsEnabled = true;
+        saveState();
+        setStatus('デスクトップ通知をオンにしました。');
+      } else if (permission === 'denied') {
+        setStatus('通知がブラウザでブロックされています。アドレスバーのサイト設定から許可できます。', 8000);
+      } else {
+        setStatus('通知は許可されませんでした。必要になったらもう一度押してください。');
+      }
+      renderToggles();
+    }
+
+    // ============================================================
+    // セリフ選択
+    // ============================================================
+    function currentTask() {
+      return state.task.trim();
+    }
+
+    function pickMessage({ remember = true } = {}) {
+      const task = currentTask();
+      let pool = allMessages().filter((m) => task || !m.text.includes('{task}'));
+      if (state.audioMode === 'custom-only') {
+        const withClip = pool.filter((m) => hasClip(m.id) || shouldGenerateLive({ template: m.text }));
+        if (withClip.length) pool = withClip; // 1件もなければ全セリフ（読み上げ）に戻す
+      }
+      const candidates = pool.filter((m) => m.id !== state.lastMessageId);
+      const list = candidates.length ? candidates : pool;
+      const msg = list[Math.floor(Math.random() * list.length)];
+      if (remember) {
+        state.lastMessageId = msg.id;
+        saveState();
+      }
+      return { id: msg.id, template: msg.text, text: msg.text.replaceAll('{task}', task) };
+    }
+
+    // ============================================================
+    // 声かけ実行
+    // ============================================================
+    function showMessage(text) {
+      el.message.classList.remove('is-placeholder');
+      el.messageText.textContent = text;
+      const now = new Date();
+      el.messageTime.hidden = false;
+      el.messageTime.dateTime = now.toISOString();
+      el.messageTime.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} の声かけ`;
+
+      // 穏やかなハイライト演出（アニメーションを再始動）
+      el.messageCard.classList.remove('is-calling');
+      void el.messageCard.offsetWidth;
+      el.messageCard.classList.add('is-calling');
+    }
+
+    function triggerCall() {
+      const msg = pickMessage();
+      // 1. 画面表示＋ハイライト
+      showMessage(msg.text);
+      el.feedback.textContent = '';
+      el.responses.hidden = false;
+      // 2–3. 予鈴音 → 読み上げ
+      if (!state.muted) chimeThenVoice(msg);
+      // 4. OS 通知
+      showNotification(msg.text);
+    }
+
+    // ============================================================
+    // タイマー
+    // ============================================================
+    function intervalMs() {
+      return state.intervalSeconds * 1000;
+    }
+
+    function startCountdown(ms) {
+      timer.status = 'running';
+      timer.targetTimestamp = Date.now() + ms;
+      timer.remainingMs = ms;
+      renderTimer();
+    }
+
+    function pauseTimer() {
+      if (timer.status !== 'running') return;
+      timer.remainingMs = Math.max(0, timer.targetTimestamp - Date.now());
+      timer.status = 'paused';
+      renderTimer();
+    }
+
+    function resumeTimer() {
+      startCountdown(timer.remainingMs > 0 ? timer.remainingMs : intervalMs());
+    }
+
+    function resetTimer() {
+      timer.status = 'idle';
+      timer.targetTimestamp = 0;
+      timer.remainingMs = intervalMs();
+      renderTimer();
+    }
+
+    function unlockAudio() {
+      ensureAudioContext();
+      primeSpeech();
+    }
+
+    function onStartPause() {
+      unlockAudio();
+      if (timer.status === 'running') {
+        pauseTimer();
+      } else if (timer.status === 'paused') {
+        resumeTimer();
+      } else {
+        startCountdown(intervalMs());
+      }
+    }
+
+    function tick() {
+      if (timer.status === 'running') {
+        const remaining = timer.targetTimestamp - Date.now();
+        if (remaining <= 0) {
+          triggerCall();
+          startCountdown(intervalMs()); // 自動で次のサイクルへ
+        } else {
+          timer.remainingMs = remaining;
+          renderCountdown();
+        }
+      }
+      checkDateRollover();
+    }
+
+    // タブ非アクティブ時のスロットリングを和らげるため Worker からも tick を受け取る。
+    // （時間計算は常に targetTimestamp との差分なので、tick が遅れても誤差は蓄積しない）
+    function startTicker() {
+      setInterval(tick, 500);
+      try {
+        const src = 'setInterval(function(){postMessage(0)},500);';
+        const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+        const worker = new Worker(url);
+        worker.onmessage = tick;
+        worker.onerror = () => worker.terminate();
+      } catch (e) { /* Worker 非対応環境ではメインスレッドのみ */ }
+      document.addEventListener('visibilitychange', tick);
+      window.addEventListener('focus', tick);
+    }
+
+    // ============================================================
+    // 応答ボタン
+    // ============================================================
+    function onFocusResponse() {
+      unlockAudio();
+      startCountdown(EXTEND_SECONDS * 1000);
+      addLog('focusCount');
+      el.responses.hidden = true;
+      el.feedback.textContent = 'いい調子！30分後にまたね';
+    }
+
+    function onReturnResponse() {
+      unlockAudio();
+      startCountdown(intervalMs());
+      addLog('returnCount');
+      el.responses.hidden = true;
+      el.feedback.textContent = '気づけてえらい！自分の時間に戻ろう';
+    }
+
+    // ============================================================
+    // 帰還ログ
+    // ============================================================
+    let renderedDateKey = '';
+
+    function todayLog() {
+      return state.dailyLogs[todayKey()] || { focusCount: 0, returnCount: 0 };
+    }
+
+    function addLog(field) {
+      const key = todayKey();
+      const log = state.dailyLogs[key] || { focusCount: 0, returnCount: 0 };
+      log[field] = (log[field] || 0) + 1;
+      state.dailyLogs[key] = log;
+      saveState();
+      renderLog();
+    }
+
+    function checkDateRollover() {
+      if (todayKey() !== renderedDateKey) renderLog();
+    }
+
+    function renderDots(container, count, modifier) {
+      const frag = document.createDocumentFragment();
+      const shown = Math.min(count, MAX_DOTS);
+      for (let i = 0; i < shown; i++) {
+        const dot = document.createElement('span');
+        dot.className = `dot dot--${modifier}`;
+        frag.appendChild(dot);
+      }
+      if (count > MAX_DOTS) {
+        const more = document.createElement('span');
+        more.className = 'dots-more';
+        more.textContent = `+${count - MAX_DOTS}`;
+        frag.appendChild(more);
+      }
+      container.replaceChildren(frag);
+    }
+
+    function renderLog() {
+      const key = todayKey();
+      renderedDateKey = key;
+      const log = todayLog();
+      const [, m, d] = key.split('-');
+      el.logDate.dateTime = key;
+      el.logDate.textContent = `${Number(m)}月${Number(d)}日`;
+      renderDots(el.focusDots, log.focusCount, 'focus');
+      renderDots(el.returnDots, log.returnCount, 'return');
+      el.focusCount.value = String(log.focusCount);
+      el.focusCount.textContent = `${log.focusCount}回`;
+      el.returnCount.value = String(log.returnCount);
+      el.returnCount.textContent = `${log.returnCount}回`;
+    }
+
+    // ============================================================
+    // 描画
+    // ============================================================
+    function renderCountdown() {
+      const ms = timer.status === 'running'
+        ? Math.max(0, timer.targetTimestamp - Date.now())
+        : timer.remainingMs;
+      const text = formatMMSS(ms);
+      if (el.countdown.textContent !== text) {
+        el.countdown.textContent = text;
+        el.countdown.dateTime = isoDuration(ms);
+      }
+      const prefix = timer.status === 'running' ? '▶ ' : timer.status === 'paused' ? '⏸ ' : '';
+      document.title = timer.status === 'idle' ? 'MyTime Anchor' : `${prefix}${text} | MyTime Anchor`;
+    }
+
+    function renderTimer() {
+      renderCountdown();
+      const labels = { idle: '停止中', running: '次の声かけまで', paused: '一時停止中' };
+      el.timerState.textContent = labels[timer.status];
+      el.startPause.textContent = timer.status === 'running' ? '一時停止' : timer.status === 'paused' ? '再開' : '開始';
+    }
+
+    function renderToggles() {
+      el.muteToggle.setAttribute('aria-pressed', String(state.muted));
+      el.muteToggle.textContent = state.muted ? '🔇 ミュート中' : '🔊 音あり';
+      el.muteToggle.title = state.muted
+        ? '音を鳴らさず、画面表示と通知だけでお知らせします'
+        : '予鈴音と読み上げでお知らせします';
+
+      const active = notificationsActive();
+      el.notifyToggle.setAttribute('aria-pressed', String(active));
+      el.notifyToggle.textContent = active ? '🔔 通知オン' : '🔕 通知オフ';
+      el.notifyToggle.disabled = !notifySupported;
+      el.notifyToggle.title = notifySupported
+        ? '別のアプリを見ているときもデスクトップ通知でお知らせします'
+        : 'このブラウザはデスクトップ通知に対応していません';
+    }
+
+    function renderSettings() {
+      el.taskInput.value = state.task;
+      el.intervalRadios.forEach((r) => { r.checked = Number(r.value) === state.intervalSeconds; });
+      el.volume.value = String(state.voiceSettings.volume);
+      el.rate.value = String(state.voiceSettings.rate);
+      el.volumeOut.value = `${Math.round(state.voiceSettings.volume * 100)}%`;
+      el.rateOut.value = state.voiceSettings.rate.toFixed(2);
+    }
+
+    // ============================================================
+    // イベント
+    // ============================================================
+    el.taskInput.addEventListener('input', () => {
+      state.task = el.taskInput.value;
+      saveState();
+    });
+    el.taskInput.addEventListener('change', () => {
+      state.task = el.taskInput.value.trim();
+      el.taskInput.value = state.task;
+      saveState();
+      renderClipList();
+    });
+
+    el.intervalRadios.forEach((radio) => {
+      radio.addEventListener('change', () => {
+        if (!radio.checked) return;
+        state.intervalSeconds = Number(radio.value);
+        saveState();
+        if (timer.status === 'running') {
+          startCountdown(intervalMs());
+          setStatus('間隔を変更し、カウントダウンを始め直しました。');
+        } else {
+          timer.remainingMs = intervalMs();
+          renderTimer();
+        }
+      });
+    });
+
+    el.startPause.addEventListener('click', onStartPause);
+    el.reset.addEventListener('click', () => {
+      resetTimer();
+      stopAllVoice();
+    });
+
+    el.btnFocus.addEventListener('click', onFocusResponse);
+    el.btnReturn.addEventListener('click', onReturnResponse);
+
+    el.muteToggle.addEventListener('click', () => {
+      state.muted = !state.muted;
+      saveState();
+      if (state.muted) stopAllVoice();
+      renderToggles();
+      setStatus(state.muted ? 'ミュートにしました。画面と通知だけでお知らせします。' : '音を鳴らすようにしました。');
+    });
+
+    el.notifyToggle.addEventListener('click', onNotifyToggle);
+
+    el.voiceSelect.addEventListener('change', () => {
+      state.voiceSettings.voiceName = el.voiceSelect.value;
+      saveState();
+    });
+
+    el.volume.addEventListener('input', () => {
+      state.voiceSettings.volume = Number(el.volume.value);
+      el.volumeOut.value = `${Math.round(state.voiceSettings.volume * 100)}%`;
+      saveState();
+    });
+
+    el.rate.addEventListener('input', () => {
+      state.voiceSettings.rate = Number(el.rate.value);
+      el.rateOut.value = state.voiceSettings.rate.toFixed(2);
+      saveState();
+    });
+
+    el.preview.addEventListener('click', () => {
+      unlockAudio();
+      const sample = pickMessage({ remember: false });
+      if (state.muted) setStatus('ミュート中ですが、試し聞きは再生します。');
+      chimeThenVoice(sample);
+    });
+
+    el.settingsForm.addEventListener('submit', (e) => e.preventDefault());
+
+    // ---------- カスタム音声 ----------
+    el.audioModeRadios.forEach((radio) => {
+      radio.addEventListener('change', () => {
+        if (!radio.checked) return;
+        state.audioMode = radio.value;
+        saveState();
+        if (state.audioMode === 'custom-only' && clipMeta.size === 0) {
+          setClipStatus('カスタム音声がまだないため、当面はすべてのセリフをブラウザ読み上げで再生します。');
+        }
+      });
+    });
+
+    el.bulkInput.addEventListener('change', async () => {
+      const files = Array.from(el.bulkInput.files || []);
+      el.bulkInput.value = '';
+      if (!files.length) return;
+      setClipStatus('取り込み中…', 0);
+      await importFiles(files);
+    });
+
+    el.copyLines.addEventListener('click', copyLines);
+
+    el.clipGroups.addEventListener('change', async (e) => {
+      const input = e.target.closest('input[type="file"]');
+      if (!input) return;
+      const id = input.closest('.clip-item').dataset.id;
+      const file = input.files && input.files[0];
+      if (!file) return;
+      try {
+        await saveClip(id, file);
+        setClipStatus(`${categoryOf(id) === 'U' ? 'オリジナルのセリフ' : id} に「${file.name}」を設定しました。`);
+      } catch (err) {
+        setClipStatus(err.message);
+      }
+      renderClipList();
+    });
+
+    el.clipGroups.addEventListener('click', async (e) => {
+      const button = e.target.closest('button[data-action]');
+      if (!button) return;
+      const id = button.closest('.clip-item').dataset.id;
+      const msg = allMessages().find((m) => m.id === id);
+      if (!msg) return;
+
+      if (button.dataset.action === 'play') {
+        unlockAudio();
+        stopAllVoice();
+        const text = msg.text.replaceAll('{task}', currentTask() || 'やりたいこと');
+        if (hasClip(id)) {
+          playClip(id).catch(() => setClipStatus('この音声を再生できませんでした。'));
+        } else {
+          speak(text);
+        }
+      } else if (button.dataset.action === 'vv-generate') {
+        await vvGenerateBatch([id]);
+      } else if (button.dataset.action === 'remove-clip') {
+        await removeClip(id);
+        renderClipList();
+        setClipStatus('音声を外しました。このセリフはブラウザ読み上げに戻ります。');
+      } else if (button.dataset.action === 'delete-line') {
+        if (!window.confirm(`「${msg.text}」を削除しますか？`)) return;
+        if (hasClip(id)) await removeClip(id);
+        state.customMessages = state.customMessages.filter((m) => m.id !== id);
+        saveState();
+        renderClipList();
+        setClipStatus('オリジナルのセリフを削除しました。');
+      }
+    });
+
+    // ---------- VOICEVOX ----------
+    el.vvUrl.addEventListener('change', () => {
+      state.voicevox.url = el.vvUrl.value.trim() || DEFAULT_STATE.voicevox.url;
+      el.vvUrl.value = state.voicevox.url;
+      saveState();
+      if (vv.connected) {
+        vv.connected = false;
+        renderClipList();
+        setVvStatus('URL を変更しました。「接続」を押してください。');
+      }
+      renderVv();
+    });
+
+    el.vvConnect.addEventListener('click', () => {
+      // URL を入力した直後（change 前）に押された場合も反映する
+      state.voicevox.url = el.vvUrl.value.trim() || DEFAULT_STATE.voicevox.url;
+      saveState();
+      vvConnect();
+    });
+
+    el.vvSpeaker.addEventListener('change', () => {
+      const found = findVvStyle(Number(el.vvSpeaker.value));
+      if (found) setVvSpeaker(found);
+    });
+
+    [
+      [el.vvSpeed, el.vvSpeedOut, 'speedScale'],
+      [el.vvPitch, el.vvPitchOut, 'pitchScale'],
+      [el.vvIntonation, el.vvIntonationOut, 'intonationScale'],
+    ].forEach(([input, out, key]) => {
+      input.addEventListener('input', () => {
+        state.voicevox[key] = Number(input.value);
+        out.value = state.voicevox[key].toFixed(2);
+        saveState();
+      });
+    });
+
+    el.vvLive.addEventListener('change', () => {
+      state.voicevox.liveTask = el.vvLive.checked;
+      saveState();
+    });
+
+    el.vvPreview.addEventListener('click', vvPreview);
+
+    el.vvGenMissing.addEventListener('click', () => {
+      const ids = allMessages().filter((m) => !hasClip(m.id)).map((m) => m.id);
+      if (!ids.length) {
+        setVvStatus('すべてのセリフに音声があります。作り直す場合は「すべて生成し直す」を押してください。');
+        return;
+      }
+      vvGenerateBatch(ids);
+    });
+
+    el.vvGenAll.addEventListener('click', () => {
+      const ok = window.confirm('すべてのセリフの音声を VOICEVOX で作り直します。取り込んだファイルも置き換わります。よろしいですか？');
+      if (ok) vvGenerateBatch(allMessages().map((m) => m.id));
+    });
+
+    el.vvCancel.addEventListener('click', () => {
+      if (vv.abort) vv.abort.abort();
+    });
+
+    el.customForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = el.customText.value.trim();
+      if (!text) {
+        setClipStatus('セリフを入力してください。');
+        el.customText.focus();
+        return;
+      }
+      const id = `U${Date.now().toString(36)}`;
+      const file = el.customFile.files && el.customFile.files[0];
+      if (file) {
+        try {
+          await saveClip(id, file);
+        } catch (err) {
+          setClipStatus(err.message);
+          return;
+        }
+      }
+      state.customMessages.push({ id, text });
+      saveState();
+      el.customForm.reset();
+      renderClipList();
+      setClipStatus(`オリジナルのセリフを追加しました${file ? '（音声つき）' : ''}。`);
+    });
+
+    // ============================================================
+    // 初期化
+    // ============================================================
+    if (![180, 300, 600, 900, 1800, 2700, 10].includes(state.intervalSeconds)) state.intervalSeconds = 1800;
+    if (!AUDIO_MODES.includes(state.audioMode)) state.audioMode = 'prefer-custom';
+    el.audioModeRadios.forEach((r) => { r.checked = r.value === state.audioMode; });
+    timer.remainingMs = intervalMs();
+    initAudioStore();
+    renderVvSettings();
+    renderVv();
+    // 以前 VOICEVOX を使っていたら、起動中かどうかを静かに確かめておく
+    if (state.voicevox.speakerId != null) vvConnect({ quiet: true });
+
+    renderSettings();
+    renderToggles();
+    renderTimer();
+    renderLog();
+
+    if (speechSupported) {
+      loadVoices();
+      if ('onvoiceschanged' in window.speechSynthesis) {
+        window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
+      }
+    } else {
+      el.voiceSelect.disabled = true;
+      el.preview.disabled = true;
+      el.voiceSelect.options[0].textContent = '読み上げ非対応のブラウザです';
+    }
+
+    startTicker();
+  })();
+  </script>
+</body>
+</html>
