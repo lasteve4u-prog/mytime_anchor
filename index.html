@@ -266,6 +266,17 @@
       font-size: 0.84rem;
     }
     .bg-mode .bg-hours select { width: auto; }
+    .bg-info {
+      margin: 8px 0 0;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--sage-pale);
+      color: var(--sage-deep);
+      font-size: 0.8rem;
+      font-weight: 700;
+      line-height: 1.55;
+    }
+    .bg-info.is-error { background: var(--yellow-pale); color: #8a5a1f; }
 
     /* ---------- Message ---------- */
     .message-card {
@@ -686,7 +697,8 @@
               <option value="3">3時間</option>
             </select>
           </label>
-          <p class="hint" id="bg-mode-hint">開始すると、声かけを1本の音声にまとめて、音楽のように再生します。入るのは予鈴と、音声つきのセリフ（カスタム音声・VOICEVOX）だけで、ブラウザ読み上げは入りません。iPhone では、ホーム画面アプリより Safari のタブで開いたほうが止まりにくいです。</p>
+          <p class="bg-info" id="bg-info" role="status" aria-live="polite" hidden></p>
+          <p class="hint" id="bg-mode-hint">開始すると、声かけを1本の音声にまとめて、音楽のように再生します。入るのは予鈴と、音声つきのセリフ（カスタム音声・VOICEVOX）だけで、ブラウザ読み上げは入りません。iPhone のホーム画面アプリで、画面ロック中にも鳴ることを確認しています。</p>
         </fieldset>
       </section>
 
@@ -1094,6 +1106,7 @@
       selCancel: $('sel-cancel'),
       selProgress: $('sel-progress'),
       selStatus: $('sel-status'),
+      bgInfo: $('bg-info'),
       vvCancel: $('vv-cancel'),
       vvProgress: $('vv-progress'),
     };
@@ -2495,12 +2508,12 @@
         if (!bg.active || bg.building) return; // 準備中の無音クリップの終わりは無視
         bgTick();
         bgStop();
-        setStatus('まとめた声かけを最後まで再生しました。続けるときは、もう一度「開始」を押してください。', 10000);
+        setBgInfo('まとめた声かけを最後まで再生しました。続けるときは、もう一度「開始」を押してください。');
       });
       a.addEventListener('error', () => {
         if (!bg.active || bg.building) return;
         bgStop();
-        setStatus('まとめた音声を再生できませんでした。「裏でも鳴らす」をオフにして使ってください。', 10000);
+        setBgInfo('まとめた音声を再生できませんでした。「裏でも鳴らす」をオフにして使ってください。', { error: true });
       });
       bgAudioEl = a;
       return a;
@@ -2740,7 +2753,7 @@
         if (!segCache.has(key)) {
           const voice = await bgVoiceBuffer(msg, liveCache);
           segCache.set(key, { data: await bgRenderSegment(voice, sampleRate), voiced: Boolean(voice) });
-          setStatus(`裏で鳴らす音声を準備しています…（セリフ ${k + 1}/${msgs.length}）`, 60000);
+          setBgInfo(`裏で鳴らす音声を準備しています…（セリフ ${k + 1}/${msgs.length}）`);
         }
         const seg = segCache.get(key);
         if (seg.voiced) voiced++;
@@ -2766,7 +2779,7 @@
         try {
           const lay = await bgLayout(msgs, interval, BG_AAC.sampleRate, liveCache, token);
           const blob = await bgBuildAac(lay.pieces, (r) => {
-            setStatus(`裏で鳴らす音声を準備しています…（${Math.round(r * 100)}%）`, 60000);
+            setBgInfo(`裏で鳴らす音声を準備しています…（${Math.round(r * 100)}%）`);
           }, token);
           return { blob, calls: lay.calls, voiced: lay.voiced, format: 'AAC', hours: state.bgHours };
         } catch (e) {
@@ -2782,6 +2795,16 @@
     }
 
     // ---- セッションの開始・停止 ----
+    // 「裏でも鳴らす」欄のすぐ下に出す情報（開始ボタンの近くなので見落としにくい）
+    let bgInfoTimer = 0;
+    function setBgInfo(text, { error = false, ms = 0 } = {}) {
+      clearTimeout(bgInfoTimer);
+      el.bgInfo.textContent = text;
+      el.bgInfo.hidden = !text;
+      el.bgInfo.classList.toggle('is-error', error);
+      if (text && ms) bgInfoTimer = setTimeout(() => setBgInfo(''), ms);
+    }
+
     async function bgStart() {
       bgUnlock(); // クリックの中で先に再生を許可しておく
       const token = ++bg.token;
@@ -2794,7 +2817,7 @@
       renderTimer();
       el.timerState.textContent = '音声を準備中…';
       el.startPause.disabled = true;
-      setStatus('裏で鳴らす音声を準備しています…', 60000);
+      setBgInfo('裏で鳴らす音声を準備しています…');
       try {
         const track = await bgBuildTrack(token);
         if (token !== bg.token) return;
@@ -2822,19 +2845,21 @@
           : '';
         const capped = track.format === 'WAV' && state.bgHours > track.hours
           ? `この端末では圧縮できないため、${track.hours}時間ぶんにしました。` : '';
-        setStatus(`${track.hours}時間ぶん（声かけ ${track.calls.length} 回）をまとめて再生中です（${track.format}・${mb}MB）。${capped}${noVoice}`, 12000);
+        // 再生中はずっと表示しておく（止めたときに消える）
+        setBgInfo(`裏で鳴らす音声：${track.format}・${mb}MB・声かけ ${track.calls.length} 回・${track.hours}時間ぶん。${capped}${noVoice}`);
       } catch (e) {
         if (token !== bg.token) return;
         bgStop();
         if (e && e.name === 'NotAllowedError') {
-          setStatus('再生が許可されませんでした。もう一度「開始」を押してください。', 8000);
+          setBgInfo('再生が許可されませんでした。もう一度「開始」を押してください。', { error: true });
         } else {
-          setStatus(`裏で鳴らす音声を作れませんでした（${e && e.message ? e.message : e}）。`, 10000);
+          setBgInfo(`裏で鳴らす音声を作れませんでした（${e && e.message ? e.message : e}）。`, { error: true });
         }
       }
     }
 
     function bgStop() {
+      setBgInfo('');
       bg.token++;
       bg.active = false;
       bg.building = false;
@@ -3150,7 +3175,7 @@
         saveState();
         if (bg.active) {
           bgStop();
-          setStatus('間隔を変えたので、まとめた再生を止めました。もう一度「開始」を押してください。', 8000);
+          setBgInfo('間隔を変えたので、まとめた再生を止めました。もう一度「開始」を押してください。');
         } else if (timer.status === 'running') {
           startCountdown(intervalMs());
           setStatus('間隔を変更し、カウントダウンを始め直しました。');
@@ -3188,18 +3213,18 @@
       if (timer.status !== 'idle') {
         resetTimer();
         stopAllVoice();
-        setStatus('切り替えたので、タイマーを止めました。もう一度「開始」を押してください。', 8000);
+        setBgInfo('切り替えたので、タイマーを止めました。もう一度「開始」を押してください。', { ms: 8000 });
       } else {
-        setStatus(state.backgroundMode
+        setBgInfo(state.backgroundMode
           ? '「開始」を押すと、声かけを1本の音声にまとめて再生します。'
-          : '通常のタイマーに戻しました。');
+          : '通常のタイマーに戻しました。', { ms: 6000 });
       }
     });
 
     el.bgHours.addEventListener('change', () => {
       state.bgHours = Number(el.bgHours.value);
       saveState();
-      if (bg.active) setStatus('続ける時間は、次に「開始」したときから変わります。');
+      if (bg.active) setBgInfo(`${el.bgInfo.textContent.split('（続ける時間')[0]}（続ける時間は、次に「開始」したときから変わります）`);
     });
 
     el.wakeToggle.addEventListener('click', () => {
