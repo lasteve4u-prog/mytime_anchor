@@ -246,6 +246,27 @@
       gap: 10px;
     }
 
+    .bg-mode {
+      margin: 18px 0 0;
+      padding: 12px 14px;
+      border: 1px dashed var(--paper-edge);
+      border-radius: 12px;
+      text-align: left;
+    }
+    .bg-mode legend {
+      padding: 0 6px;
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+    }
+    .bg-mode .bg-hours {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 0.84rem;
+    }
+    .bg-mode .bg-hours select { width: auto; }
+
     /* ---------- Message ---------- */
     .message-card {
       position: relative;
@@ -612,6 +633,22 @@
           <button type="button" class="btn-primary" id="start-pause">開始</button>
           <button type="button" id="reset">リセット</button>
         </div>
+
+        <fieldset class="bg-mode" id="bg-mode-box">
+          <legend>裏でも鳴らす（試験的）</legend>
+          <label class="check">
+            <input type="checkbox" id="bg-mode" aria-describedby="bg-mode-hint">
+            <span>画面ロック中や別のアプリを使っているときも鳴らす</span>
+          </label>
+          <label class="bg-hours">続ける時間
+            <select id="bg-hours" name="bg-hours">
+              <option value="1">1時間</option>
+              <option value="2">2時間</option>
+              <option value="3">3時間</option>
+            </select>
+          </label>
+          <p class="hint" id="bg-mode-hint">開始すると、声かけを1本の音声にまとめて、音楽のように再生します。入るのは予鈴と、音声つきのセリフ（カスタム音声・VOICEVOX）だけで、ブラウザ読み上げは入りません。iPhone では、ホーム画面アプリより Safari のタブで開いたほうが止まりにくいです。</p>
+        </fieldset>
       </section>
 
       <!-- 声かけメッセージ -->
@@ -826,6 +863,8 @@
       muted: false,
       notificationsEnabled: false,
       keepAwake: true,             // タイマー中は画面を消さない（Wake Lock）
+      backgroundMode: false,       // 声かけを1本の音声にまとめて再生する（試験的）
+      bgHours: 1,
       audioMode: 'prefer-custom',  // 'prefer-custom' | 'custom-only' | 'tts'
       voiceSettings: { voiceName: '', volume: 0.7, rate: 0.9 },
       lastMessageId: '',
@@ -892,6 +931,8 @@
       notifyToggle: $('notify-toggle'),
       muteToggle: $('mute-toggle'),
       wakeToggle: $('wake-toggle'),
+      bgMode: $('bg-mode'),
+      bgHours: $('bg-hours'),
       taskInput: $('task-input'),
       countdown: $('countdown'),
       timerState: $('timer-state'),
@@ -1876,7 +1917,8 @@
     let wakeLockWarned = false;
 
     function wantWakeLock() {
-      return wakeLockSupported && state.keepAwake && timer.status === 'running'
+      // 「裏でも鳴らす」中は画面を消してよい（消えても音声は続く想定）
+      return wakeLockSupported && state.keepAwake && timer.status === 'running' && !bg.active
         && document.visibilityState === 'visible';
     }
 
@@ -1967,6 +2009,449 @@
     }
 
     // ============================================================
+    // 裏でも鳴らす（試験的）
+    // スマホはページが裏に回るとタイマーや Web Audio を止めてしまう。
+    // そこで開始時に「無音 → 予鈴 → 声 → 無音 …」を1本の音声ファイルにまとめ、
+    // <audio> で音楽として再生する（タイマーを音声の中に埋め込む）。
+    // ============================================================
+    const BG_MAX_CALLS = 400;
+    const BG_WAV_MAX_HOURS = 1;        // 圧縮できないとき（WAV）はファイルが大きいので 1 時間まで
+    const bg = {
+      active: false,       // 再生セッション中か
+      building: false,
+      token: 0,            // 準備中に停止されたら結果を捨てるための番号
+      calls: [],           // [{ at: 秒, msg }]
+      shown: -1,           // 画面に出した最後の声かけ番号
+      url: '',
+      format: '',
+      voiced: 0,           // 声が入った声かけの数
+    };
+    let bgAudioEl = null;
+    let bgSilentUrl = '';
+
+    function bgEnabled() {
+      return state.backgroundMode && Boolean(window.OfflineAudioContext || window.webkitOfflineAudioContext);
+    }
+
+    function getBgAudio() {
+      if (bgAudioEl) return bgAudioEl;
+      const a = new Audio();
+      a.preload = 'auto';
+      a.setAttribute('playsinline', '');
+      a.addEventListener('play', () => { if (bg.active && !bg.building) { timer.status = 'running'; bgTick(); renderTimer(); } });
+      a.addEventListener('pause', () => {
+        if (!bg.active || bg.building || a.ended) return;
+        bgTick();
+        timer.status = 'paused';
+        renderTimer();
+      });
+      a.addEventListener('ended', () => {
+        if (!bg.active || bg.building) return; // 準備中の無音クリップの終わりは無視
+        bgTick();
+        bgStop();
+        setStatus('まとめた声かけを最後まで再生しました。続けるときは、もう一度「開始」を押してください。', 10000);
+      });
+      a.addEventListener('error', () => {
+        if (!bg.active || bg.building) return;
+        bgStop();
+        setStatus('まとめた音声を再生できませんでした。「裏でも鳴らす」をオフにして使ってください。', 10000);
+      });
+      bgAudioEl = a;
+      return a;
+    }
+
+    // ユーザー操作の中で一度だけ再生しておくと、準備が終わったあとに play() できる（iOS 対策）
+    function bgUnlock() {
+      const a = getBgAudio();
+      if (!bgSilentUrl) {
+        bgSilentUrl = URL.createObjectURL(new Blob([encodeWav(new Float32Array(800), 8000)], { type: 'audio/wav' }));
+      }
+      a.src = bgSilentUrl;
+      a.muted = false;
+      const p = a.play();
+      if (p && p.catch) p.catch(() => {});
+    }
+
+    // ---- セリフごとの音声を用意する ----
+    async function bgVoiceBuffer(msg, liveCache) {
+      if (shouldGenerateLive(msg)) {
+        if (!liveCache.has(msg.text)) {
+          liveCache.set(msg.text, vvSynthesize(msg.text, { timeoutMs: 15000 }).then(decodeArrayBuffer).catch(() => null));
+        }
+        const live = await liveCache.get(msg.text);
+        if (live) return live;
+      }
+      if (hasClip(msg.id)) {
+        try { return await getClipBuffer(msg.id); } catch (e) { return null; }
+      }
+      return null;
+    }
+
+    function bgPool() {
+      const task = currentTask();
+      const pool = allMessages().filter((m) => task || !m.text.includes('{task}'));
+      const voiced = pool.filter((m) => hasClip(m.id) || shouldGenerateLive({ template: m.text }));
+      return voiced.length ? voiced : pool;
+    }
+
+    function bgPickSequence(count) {
+      const pool = bgPool();
+      const task = currentTask();
+      const list = [];
+      let last = state.lastMessageId;
+      for (let i = 0; i < count; i++) {
+        const candidates = pool.filter((m) => m.id !== last);
+        const from = candidates.length ? candidates : pool;
+        const m = from[Math.floor(Math.random() * from.length)];
+        last = m.id;
+        list.push({ id: m.id, template: m.text, text: m.text.replaceAll('{task}', task) });
+      }
+      return list;
+    }
+
+    // 予鈴＋声を 1 つの短い区間として描き出す（OfflineAudioContext）
+    async function bgRenderSegment(voice, sampleRate) {
+      const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const vol = state.voiceSettings.volume;
+      const voiceStart = CHIME_TO_SPEECH_MS / 1000;
+      const seconds = Math.max(0.9, voice ? voiceStart + voice.duration : 0) + 0.2;
+      const ctx = new Off(1, Math.ceil(seconds * sampleRate), sampleRate);
+      const peak = Math.max(0.0001, vol * 0.16);
+      [523.25, 659.25, 783.99].forEach((freq, i) => {
+        const start = i * 0.06;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(peak, start + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.75);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.8);
+      });
+      if (voice) {
+        const src = ctx.createBufferSource();
+        const gain = ctx.createGain();
+        src.buffer = voice;
+        gain.gain.value = vol;
+        src.connect(gain).connect(ctx.destination);
+        src.start(voiceStart);
+      }
+      const rendered = await ctx.startRendering();
+      const data = new Float32Array(rendered.getChannelData(0));
+      // 100% を超える音量でも割れないよう、ピークだけをやわらかく抑える
+      for (let i = 0; i < data.length; i++) {
+        const x = data[i];
+        const ax = Math.abs(x);
+        if (ax > 0.9) data[i] = Math.sign(x) * (0.9 + 0.1 * Math.tanh((ax - 0.9) / 0.1));
+      }
+      return data;
+    }
+
+    // ---- 1本の音声にまとめる ----
+    function encodeWav(samples, sampleRate) {
+      const bytes = new ArrayBuffer(44 + samples.length * 2);
+      writeWavHeader(new DataView(bytes), samples.length, sampleRate);
+      const out = new Int16Array(bytes, 44);
+      for (let i = 0; i < samples.length; i++) {
+        const x = Math.max(-1, Math.min(1, samples[i]));
+        out[i] = x < 0 ? x * 0x8000 : x * 0x7fff;
+      }
+      return bytes;
+    }
+
+    function writeWavHeader(view, frames, sampleRate) {
+      const str = (o, t) => { for (let i = 0; i < t.length; i++) view.setUint8(o + i, t.charCodeAt(i)); };
+      str(0, 'RIFF'); view.setUint32(4, 36 + frames * 2, true); str(8, 'WAVE');
+      str(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+      str(36, 'data'); view.setUint32(40, frames * 2, true);
+    }
+
+    // pieces: 無音（数値＝サンプル数）と区間（Float32Array）の並び
+    function bgBuildWav(pieces, sampleRate) {
+      const total = pieces.reduce((n, p) => n + (typeof p === 'number' ? p : p.length), 0);
+      const header = new ArrayBuffer(44);
+      writeWavHeader(new DataView(header), total, sampleRate);
+      const zero = new Int16Array(sampleRate * 10); // 10 秒ぶんの無音を使い回す
+      const parts = [header];
+      for (const p of pieces) {
+        if (typeof p === 'number') {
+          let left = p;
+          while (left > 0) {
+            const n = Math.min(left, zero.length);
+            parts.push(n === zero.length ? zero : zero.subarray(0, n));
+            left -= n;
+          }
+        } else {
+          parts.push(new Uint8Array(encodeWav(p, sampleRate), 44));
+        }
+      }
+      return new Blob(parts, { type: 'audio/wav' });
+    }
+
+    const BG_AAC = { codec: 'mp4a.40.2', sampleRate: 24000, numberOfChannels: 1, bitrate: 48000 };
+
+    async function bgAacSupported() {
+      if (!('AudioEncoder' in window) || !('AudioData' in window)) return false;
+      try {
+        const r = await AudioEncoder.isConfigSupported(BG_AAC);
+        return Boolean(r && r.supported);
+      } catch (e) {
+        return false;
+      }
+    }
+
+    // ADTS ヘッダー（AAC-LC / モノラル）。生の AAC フレームを、そのまま再生できる .aac にする
+    function adtsHeader(frameLength, sampleRate) {
+      const rates = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
+      const sf = rates.indexOf(sampleRate);
+      const len = frameLength + 7;
+      return new Uint8Array([
+        0xff, 0xf1,
+        (1 << 6) | (sf << 2) | 0,
+        (1 << 6) | ((len >> 11) & 0x03),
+        (len >> 3) & 0xff,
+        ((len & 0x07) << 5) | 0x1f,
+        0xfc,
+      ]);
+    }
+
+    async function bgBuildAac(pieces, onProgress, token) {
+      const sampleRate = BG_AAC.sampleRate;
+      const chunks = [];
+      let failure = null;
+      const encoder = new AudioEncoder({
+        output: (chunk) => {
+          const data = new Uint8Array(chunk.byteLength);
+          chunk.copyTo(data);
+          chunks.push(data);
+        },
+        error: (e) => { failure = e; },
+      });
+      encoder.configure(BG_AAC);
+      const total = pieces.reduce((n, p) => n + (typeof p === 'number' ? p : p.length), 0);
+      const block = sampleRate; // 1 秒ずつ渡す
+      const zero = new Float32Array(block);
+      let written = 0;
+      let lastYield = performance.now();
+      const feed = async (samples) => {
+        if (failure) throw failure;
+        if (token !== bg.token) throw new Error('aborted');
+        const frame = new AudioData({
+          format: 'f32-planar', sampleRate, numberOfChannels: 1,
+          numberOfFrames: samples.length, timestamp: Math.round(written / sampleRate * 1e6), data: samples,
+        });
+        encoder.encode(frame);
+        frame.close();
+        written += samples.length;
+        while (encoder.encodeQueueSize > 16) await new Promise((r) => setTimeout(r, 0));
+        if (performance.now() - lastYield > 120) {
+          onProgress(written / total);
+          await new Promise((r) => setTimeout(r, 0));
+          lastYield = performance.now();
+        }
+      };
+      for (const p of pieces) {
+        if (typeof p === 'number') {
+          let left = p;
+          while (left > 0) {
+            const n = Math.min(left, block);
+            await feed(n === block ? zero : zero.subarray(0, n));
+            left -= n;
+          }
+        } else {
+          for (let i = 0; i < p.length; i += block) await feed(p.subarray(i, i + block));
+        }
+      }
+      await encoder.flush();
+      encoder.close();
+      if (failure) throw failure;
+      if (!chunks.length) throw new Error('AAC の出力が空でした');
+      // すでに ADTS 付きで出てくる環境ではそのまま使う
+      const hasAdts = chunks[0][0] === 0xff && (chunks[0][1] & 0xf0) === 0xf0;
+      const parts = [];
+      for (const c of chunks) {
+        if (!hasAdts) parts.push(adtsHeader(c.length, sampleRate));
+        parts.push(c);
+      }
+      return new Blob(parts, { type: 'audio/aac' });
+    }
+
+    // セリフを区間に描き出し、「無音（サンプル数）」と「区間」の並びにする
+    async function bgLayout(msgs, interval, sampleRate, liveCache, token) {
+      const segCache = new Map(); // 同じセリフの区間は使い回す
+      const pieces = [];
+      const calls = [];
+      let cursor = 0; // サンプル位置
+      let voiced = 0;
+      for (let k = 0; k < msgs.length; k++) {
+        if (token !== bg.token) throw new Error('aborted');
+        const msg = msgs[k];
+        const key = `${msg.id}|${msg.text}`;
+        if (!segCache.has(key)) {
+          const voice = await bgVoiceBuffer(msg, liveCache);
+          segCache.set(key, { data: await bgRenderSegment(voice, sampleRate), voiced: Boolean(voice) });
+          setStatus(`裏で鳴らす音声を準備しています…（セリフ ${k + 1}/${msgs.length}）`, 60000);
+        }
+        const seg = segCache.get(key);
+        if (seg.voiced) voiced++;
+        const at = Math.round((k + 1) * interval * sampleRate);
+        pieces.push(at - cursor, seg.data);
+        cursor = at + seg.data.length;
+        calls.push({ at: at / sampleRate, msg });
+      }
+      pieces.push(sampleRate); // 最後に 1 秒の余白
+      return { pieces, calls, voiced };
+    }
+
+    function bgCallCount(hours, interval) {
+      return Math.max(1, Math.min(BG_MAX_CALLS, Math.floor(hours * 3600 / interval)));
+    }
+
+    async function bgBuildTrack(token) {
+      const interval = state.intervalSeconds;
+      const liveCache = new Map();
+      const msgs = bgPickSequence(bgCallCount(state.bgHours, interval));
+
+      if (await bgAacSupported()) {
+        try {
+          const lay = await bgLayout(msgs, interval, BG_AAC.sampleRate, liveCache, token);
+          const blob = await bgBuildAac(lay.pieces, (r) => {
+            setStatus(`裏で鳴らす音声を準備しています…（${Math.round(r * 100)}%）`, 60000);
+          }, token);
+          return { blob, calls: lay.calls, voiced: lay.voiced, format: 'AAC', hours: state.bgHours };
+        } catch (e) {
+          if (token !== bg.token) throw e;
+          // AAC で作れなかったら WAV で作り直す
+        }
+      }
+      // 圧縮できない環境：12kHz の WAV（ファイルが大きいので時間を短くする）
+      const hours = Math.min(state.bgHours, BG_WAV_MAX_HOURS);
+      const wavMsgs = msgs.slice(0, bgCallCount(hours, interval));
+      const lay = await bgLayout(wavMsgs, interval, 12000, liveCache, token);
+      return { blob: bgBuildWav(lay.pieces, 12000), calls: lay.calls, voiced: lay.voiced, format: 'WAV', hours };
+    }
+
+    // ---- セッションの開始・停止 ----
+    async function bgStart() {
+      bgUnlock(); // クリックの中で先に再生を許可しておく
+      const token = ++bg.token;
+      bg.active = true;
+      bg.building = true;
+      bg.calls = [];
+      bg.shown = -1;
+      timer.status = 'running';
+      timer.targetTimestamp = Date.now() + intervalMs();
+      renderTimer();
+      el.timerState.textContent = '音声を準備中…';
+      el.startPause.disabled = true;
+      setStatus('裏で鳴らす音声を準備しています…', 60000);
+      try {
+        const track = await bgBuildTrack(token);
+        if (token !== bg.token) return;
+        const a = getBgAudio();
+        if (bg.url) URL.revokeObjectURL(bg.url);
+        bg.url = URL.createObjectURL(track.blob);
+        bg.calls = track.calls;
+        bg.format = track.format;
+        bg.voiced = track.voiced;
+        if (navigator.audioSession) {
+          try { navigator.audioSession.type = 'playback'; } catch (e) { /* 非対応 */ }
+        }
+        a.src = bg.url;
+        a.muted = state.muted;
+        bg.building = false;
+        el.startPause.disabled = false;
+        bgSetupMediaSession();
+        await a.play();
+        timer.status = 'running';
+        bgTick();
+        renderTimer();
+        const mb = (track.blob.size / 1048576).toFixed(1);
+        const noVoice = track.voiced === 0
+          ? '音声つきのセリフがないため、予鈴だけが鳴ります（セリフは画面に戻ったときに表示します）。'
+          : '';
+        const capped = track.format === 'WAV' && state.bgHours > track.hours
+          ? `この端末では圧縮できないため、${track.hours}時間ぶんにしました。` : '';
+        setStatus(`${track.hours}時間ぶん（声かけ ${track.calls.length} 回）をまとめて再生中です（${track.format}・${mb}MB）。${capped}${noVoice}`, 12000);
+      } catch (e) {
+        if (token !== bg.token) return;
+        bgStop();
+        if (e && e.name === 'NotAllowedError') {
+          setStatus('再生が許可されませんでした。もう一度「開始」を押してください。', 8000);
+        } else {
+          setStatus(`裏で鳴らす音声を作れませんでした（${e && e.message ? e.message : e}）。`, 10000);
+        }
+      }
+    }
+
+    function bgStop() {
+      bg.token++;
+      bg.active = false;
+      bg.building = false;
+      bg.calls = [];
+      bg.shown = -1;
+      el.startPause.disabled = false;
+      if (bgAudioEl) {
+        bgAudioEl.pause();
+        bgAudioEl.removeAttribute('src');
+        bgAudioEl.load();
+      }
+      if (bg.url) { URL.revokeObjectURL(bg.url); bg.url = ''; }
+      if ('mediaSession' in navigator) {
+        try { navigator.mediaSession.playbackState = 'none'; navigator.mediaSession.metadata = null; } catch (e) { /* 非対応 */ }
+      }
+      timer.status = 'idle';
+      timer.targetTimestamp = 0;
+      timer.remainingMs = intervalMs();
+      renderTimer();
+    }
+
+    function bgSetupMediaSession() {
+      if (!('mediaSession' in navigator)) return;
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: 'MyTime Anchor',
+          artist: `${formatInterval(state.intervalSeconds)}ごとの声かけ`,
+          artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }],
+        });
+        navigator.mediaSession.setActionHandler('play', () => { if (bg.active) getBgAudio().play().catch(() => {}); });
+        navigator.mediaSession.setActionHandler('pause', () => { if (bg.active) getBgAudio().pause(); });
+        navigator.mediaSession.setActionHandler('stop', () => { if (bg.active) bgStop(); });
+      } catch (e) { /* 一部の操作に非対応 */ }
+    }
+
+    function formatInterval(sec) {
+      return sec < 60 ? `${sec}秒` : `${Math.round(sec / 60)}分`;
+    }
+
+    // 再生位置から「次の声かけまで」を計算し、過ぎた声かけを画面に出す
+    function bgTick() {
+      if (!bg.active || bg.building || !bgAudioEl) return;
+      const t = bgAudioEl.currentTime || 0;
+      let idx = bg.shown;
+      while (idx + 1 < bg.calls.length && bg.calls[idx + 1].at <= t) idx++;
+      if (idx > bg.shown) {
+        bg.shown = idx;
+        const msg = bg.calls[idx].msg;
+        state.lastMessageId = msg.id;
+        saveState();
+        showMessage(msg.text);
+        el.feedback.textContent = '';
+        el.responses.hidden = false;
+        showNotification(msg.text);
+      }
+      const next = bg.calls[bg.shown + 1];
+      const remainingMs = next ? Math.max(0, (next.at - t) * 1000) : 0;
+      timer.remainingMs = remainingMs;
+      if (timer.status === 'running') timer.targetTimestamp = Date.now() + remainingMs;
+      renderCountdown();
+    }
+
+    // ============================================================
     // タイマー
     // ============================================================
     function intervalMs() {
@@ -1992,6 +2477,7 @@
     }
 
     function resetTimer() {
+      if (bg.active) { bgStop(); return; }
       timer.status = 'idle';
       timer.targetTimestamp = 0;
       timer.remainingMs = intervalMs();
@@ -2005,6 +2491,17 @@
 
     function onStartPause() {
       unlockAudio();
+      if (bg.active) {
+        if (bg.building) return;
+        const a = getBgAudio();
+        if (timer.status === 'running') a.pause();
+        else a.play().catch(() => setStatus('再生を再開できませんでした。もう一度押してください。'));
+        return;
+      }
+      if (timer.status === 'idle' && bgEnabled()) {
+        bgStart();
+        return;
+      }
       if (timer.status === 'running') {
         pauseTimer();
       } else if (timer.status === 'paused') {
@@ -2015,6 +2512,11 @@
     }
 
     function tick() {
+      if (bg.active) {
+        bgTick();
+        checkDateRollover();
+        return;
+      }
       if (timer.status === 'running') {
         const remaining = timer.targetTimestamp - Date.now();
         if (remaining <= 0) {
@@ -2048,15 +2550,20 @@
     // ============================================================
     function onFocusResponse() {
       unlockAudio();
-      startCountdown(EXTEND_SECONDS * 1000);
       addLog('focusCount');
       el.responses.hidden = true;
+      if (bg.active) {
+        // まとめて再生中は時間をずらせないので、記録だけする
+        el.feedback.textContent = 'いい調子！そのまま続けよう';
+        return;
+      }
+      startCountdown(EXTEND_SECONDS * 1000);
       el.feedback.textContent = 'いい調子！30分後にまたね';
     }
 
     function onReturnResponse() {
       unlockAudio();
-      startCountdown(intervalMs());
+      if (!bg.active) startCountdown(intervalMs());
       addLog('returnCount');
       el.responses.hidden = true;
       el.feedback.textContent = '気づけてえらい！自分の時間に戻ろう';
@@ -2134,7 +2641,7 @@
 
     function renderTimer() {
       renderCountdown();
-      const labels = { idle: '停止中', running: '次の声かけまで', paused: '一時停止中' };
+      const labels = { idle: '停止中', running: bg.active ? '次の声かけまで（裏でも鳴ります）' : '次の声かけまで', paused: '一時停止中' };
       el.timerState.textContent = labels[timer.status];
       el.startPause.textContent = timer.status === 'running' ? '一時停止' : timer.status === 'paused' ? '再開' : '開始';
       syncWakeLock();
@@ -2171,6 +2678,9 @@
       el.rate.value = String(state.voiceSettings.rate);
       el.volumeOut.value = `${Math.round(state.voiceSettings.volume * 100)}%`;
       el.rateOut.value = state.voiceSettings.rate.toFixed(2);
+      el.bgMode.checked = state.backgroundMode;
+      el.bgHours.value = String(state.bgHours);
+      el.bgHours.disabled = !state.backgroundMode;
     }
 
     // ============================================================
@@ -2192,7 +2702,10 @@
         if (!radio.checked) return;
         state.intervalSeconds = Number(radio.value);
         saveState();
-        if (timer.status === 'running') {
+        if (bg.active) {
+          bgStop();
+          setStatus('間隔を変えたので、まとめた再生を止めました。もう一度「開始」を押してください。', 8000);
+        } else if (timer.status === 'running') {
           startCountdown(intervalMs());
           setStatus('間隔を変更し、カウントダウンを始め直しました。');
         } else {
@@ -2215,11 +2728,33 @@
       state.muted = !state.muted;
       saveState();
       if (state.muted) stopAllVoice();
+      if (bgAudioEl && bg.active) bgAudioEl.muted = state.muted;
       renderToggles();
       setStatus(state.muted ? 'ミュートにしました。画面と通知だけでお知らせします。' : '音を鳴らすようにしました。');
     });
 
     el.notifyToggle.addEventListener('click', onNotifyToggle);
+
+    el.bgMode.addEventListener('change', () => {
+      state.backgroundMode = el.bgMode.checked;
+      el.bgHours.disabled = !state.backgroundMode;
+      saveState();
+      if (timer.status !== 'idle') {
+        resetTimer();
+        stopAllVoice();
+        setStatus('切り替えたので、タイマーを止めました。もう一度「開始」を押してください。', 8000);
+      } else {
+        setStatus(state.backgroundMode
+          ? '「開始」を押すと、声かけを1本の音声にまとめて再生します。'
+          : '通常のタイマーに戻しました。');
+      }
+    });
+
+    el.bgHours.addEventListener('change', () => {
+      state.bgHours = Number(el.bgHours.value);
+      saveState();
+      if (bg.active) setStatus('続ける時間は、次に「開始」したときから変わります。');
+    });
 
     el.wakeToggle.addEventListener('click', () => {
       state.keepAwake = !state.keepAwake;
@@ -2421,6 +2956,9 @@
     if (![180, 300, 600, 900, 1800, 2700, 10].includes(state.intervalSeconds)) state.intervalSeconds = 1800;
     if (!AUDIO_MODES.includes(state.audioMode)) state.audioMode = 'prefer-custom';
     if (typeof state.keepAwake !== 'boolean') state.keepAwake = true;
+    if (typeof state.backgroundMode !== 'boolean') state.backgroundMode = false;
+    if (![1, 2, 3].includes(state.bgHours)) state.bgHours = 1;
+    if (!(window.OfflineAudioContext || window.webkitOfflineAudioContext)) $('bg-mode-box').hidden = true;
     {
       const v = Number(state.voiceSettings.volume);
       state.voiceSettings.volume = Number.isFinite(v) ? Math.min(1.5, Math.max(0, v)) : 0.7;
