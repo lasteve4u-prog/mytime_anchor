@@ -571,6 +571,45 @@
       display: grid;
       gap: 12px;
     }
+    /* チェックしたセリフの一括生成バー（リストをスクロールしても上に残る） */
+    .select-bar {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      display: grid;
+      gap: 8px;
+      margin: 0 0 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--paper-edge);
+      border-radius: var(--radius-sm);
+      background: var(--paper);
+      box-shadow: var(--shadow);
+    }
+    .select-count {
+      margin: 0;
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+    .select-bar .row button { font-size: 0.78rem; padding: 5px 10px; }
+    .clip-group h4 .check {
+      display: inline-flex;
+      font-size: inherit;
+      align-items: center;
+    }
+    .clip-group h4 .check input { margin-top: 0; }
+    label.clip-head { cursor: pointer; }
+    .clip-head .pick {
+      flex-shrink: 0;
+      align-self: center;
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      accent-color: var(--sage-deep);
+    }
+    .clip-item.is-picked {
+      border-color: var(--sage);
+      background: #fbfdf9;
+    }
     a { color: var(--sage-deep); }
 
     /* ---------- Footer ---------- */
@@ -770,10 +809,10 @@
                 <div class="row">
                   <button type="button" id="vv-preview">▶ 試し聞き</button>
                   <button type="button" class="btn-primary" id="vv-gen-missing">音声のないセリフを生成</button>
-                  <button type="button" id="vv-gen-all">すべて生成し直す</button>
                   <button type="button" id="vv-cancel" hidden>中止</button>
                 </div>
                 <progress id="vv-progress" max="1" value="0" hidden aria-label="生成の進み具合"></progress>
+                <p class="hint">好きなセリフだけ作る・作り直すときは、下の「<a href="#clips-heading">セリフごとの音声</a>」でチェックを入れて「チェックしたセリフを生成」を押してください。</p>
                 <p class="hint">保存される「{task}」入りのセリフは、生成した時点の「今日やりたいこと」で作られます。VOICEVOX の音声を公開・配布するときは、「VOICEVOX:キャラクター名」のクレジット表記など、各キャラクターの利用規約に従ってください。</p>
               </div>
             </section>
@@ -802,6 +841,21 @@
 
             <section class="sub-section" aria-labelledby="clips-heading">
               <h3 id="clips-heading">セリフごとの音声</h3>
+              <p class="hint" id="select-hint">VOICEVOX に接続すると、セリフにチェックを入れて、まとめて音声を生成できます。</p>
+              <div class="select-bar" id="select-bar" role="group" aria-labelledby="select-count" hidden>
+                <p class="select-count" id="select-count">チェックしたセリフ：0 件</p>
+                <div class="row">
+                  <button type="button" id="select-all">すべてチェック</button>
+                  <button type="button" id="select-missing">音声のないセリフをチェック</button>
+                  <button type="button" id="select-none">チェックを外す</button>
+                </div>
+                <div class="row">
+                  <button type="button" class="btn-primary" id="gen-selected">チェックしたセリフを生成</button>
+                  <button type="button" id="sel-cancel" hidden>中止</button>
+                </div>
+                <progress id="sel-progress" max="1" value="0" hidden aria-label="生成の進み具合"></progress>
+                <p class="clip-status" id="sel-status" role="status" aria-live="polite"></p>
+              </div>
               <div id="clip-groups"></div>
               <p class="hint" id="storage-usage"></p>
             </section>
@@ -840,21 +894,55 @@
       { id: 'A03', text: 'いったん肩の力を抜いてみよう。いま画面に吸い込まれてない？' },
       { id: 'A04', text: '少しだけ顔を上げて、遠くを3秒見てみてね。' },
       { id: 'A05', text: 'いまやっていること、本当に今日やりたいことかな？' },
+      { id: 'A06', text: '深呼吸をひとつ。いまの気分は心地いいかな？それとも少し疲れてる？' },
+      { id: 'A07', text: 'いま開いているタブや画面、本当に今のあなたに必要かな？' },
+      { id: 'A08', text: 'ちょっと立ち止まってみよう。あと10分も同じことを続けていたい？' },
+      { id: 'A09', text: 'いま頭の中、自分のことでいっぱい？それとも誰かのこと？' },
+      { id: 'A10', text: '時間はあなたの味方だよ。ここからの30分、何に使いたい？' },
+
       { id: 'B01', text: 'もし誰かのことでモヤモヤしてたら、それは相手の課題だよ。いったん閉じよう。' },
       { id: 'B02', text: 'おっと、勝手におせっかいスイッチが入ってない？ はい、他人の人生会議は解散！' },
       { id: 'B03', text: '人のために使おうとしているその優しさ、今は自分に返してあげよう。' },
       { id: 'B04', text: '気になる連絡があっても、まずは10分だけ放置して大丈夫だよ。' },
       { id: 'B05', text: '情報収集はおしまい。画面を閉じて、お茶か伸びをしよう。' },
+      { id: 'B06', text: '相手にもちゃんと自分の力があるよ。今はそっと見守ってお任せしよう。' },
+      { id: 'B07', text: 'もし「私がやらなきゃ」警報が鳴ってたら、それは古いクセかも。いったん深呼吸。' },
+      { id: 'B08', text: '通知の返事は今すぐじゃなくても世界は壊れないよ。自分のペースに戻ろう。' },
+      { id: 'B09', text: 'そのモヤモヤ、紙に1行だけ書いて駐車場に預けちゃおう。' },
+      { id: 'B10', text: '誰かの機嫌や予定まで背負わなくて大丈夫。ここから先は、あなたの時間だよ。' },
+
       { id: 'C01', text: '今日やりたかった「{task}」、1分だけ触ってみない？' },
       { id: 'C02', text: 'もし道草してたら、「{task}」の世界に戻っておいで。' },
       { id: 'C03', text: '完璧にやらなくて大丈夫。「{task}」の最初の一歩だけ開いてみよう。' },
       { id: 'C04', text: 'そろそろ自分の時間だよ。手帳か「{task}」、どっちにする？' },
       { id: 'C05', text: 'せっかくの今日だもん、少しだけでも「{task}」を楽しもうよ。' },
+      { id: 'C06', text: '「{task}」が、あなたが戻ってくるのを待ってるよ。' },
+      { id: 'C07', text: 'うまくやろうとしなくていいよ。「{task}」でちょっと遊ぶ気分で始めてみよう。' },
+      { id: 'C08', text: '今の作業をひと区切りして、「{task}」に3分だけお引っ越ししない？' },
+      { id: 'C09', text: '未来の自分が喜ぶのはどっちかな？ 「{task}」を少しだけ進めてみよう。' },
+      { id: 'C10', text: 'もし迷ってたら、「{task}」の画面を開くだけで100点満点だよ。' },
+
       { id: 'D01', text: 'もし今、自分の好きなことに集中できてるなら最高！ そのまま続けてね。' },
       { id: 'D02', text: 'いいペースで進めてるなら、延長ボタンを押してそのままで大丈夫だよ。' },
       { id: 'D03', text: 'いま頑張ってるね。水分ひと口だけ飲んで、また続けよう。' },
       { id: 'D04', text: '自分の時間を大事にできててえらい。その調子！' },
       { id: 'D05', text: '順調ならそのままゴー。疲れてたら、ここで3分だけ休憩しよう。' },
+      { id: 'D06', text: '好きなことに夢中になれてる時間は宝物だよ。邪魔しないから続けてね。' },
+      { id: 'D07', text: 'ここまでちゃんと自分のペースを守れてるね。すごくいい感じだよ。' },
+      { id: 'D08', text: '集中できてるなら素晴らしい！ 目だけ少しパチパチして、そのまま続けよう。' },
+      { id: 'D09', text: 'たとえ少ししか進んでなくても、自分のために動けたなら大成功だよ。' },
+      { id: 'D10', text: '今が楽しいなら、それが一番の正解。延長して思いきり楽しんでね。' },
+
+      { id: 'E01', text: '椅子から立ち上がって、思いきり背伸びをしてみよう。肩をストンと落としてね。' },
+      { id: 'E02', text: '温かい飲み物を淹れたり、好きな香りを感じたりして、いったんリセットしよう。' },
+      { id: 'E03', text: '文字ばかり見て疲れてない？ ピンタレストで好きな色やデザインを眺めてもいいよ。' },
+      { id: 'E04', text: 'いったんデジタルから離れて、紙の手帳を開いてみない？' },
+      { id: 'E05', text: '首と肩をゆっくり回して、ふーっと息を長く吐き出してみよう。' },
+      { id: 'E06', text: 'ハンドクリームやミントで、ちょっとだけ気分を切り替えてみようか。' },
+      { id: 'E07', text: '窓の外か、2メートル以上先のものをぼんやり眺めて目を休めてね。' },
+      { id: 'E08', text: '画面を閉じて、冷たい水で手を洗ったり温かいカップを持ったりするとスッキリするよ。' },
+      { id: 'E09', text: '今日は自分のためにシールを1枚貼れるような、ちいさなご褒美時間を作ろう。' },
+      { id: 'E10', text: '頭がぎゅうぎゅうになってない？ お気に入りのペンで、手帳にひとこと書いてみよう。' },
     ];
 
     const EXTEND_SECONDS = 30 * 60;
@@ -996,7 +1084,16 @@
       vvLive: $('vv-live'),
       vvPreview: $('vv-preview'),
       vvGenMissing: $('vv-gen-missing'),
-      vvGenAll: $('vv-gen-all'),
+      selectHint: $('select-hint'),
+      selectBar: $('select-bar'),
+      selectCount: $('select-count'),
+      selectAll: $('select-all'),
+      selectMissing: $('select-missing'),
+      selectNone: $('select-none'),
+      genSelected: $('gen-selected'),
+      selCancel: $('sel-cancel'),
+      selProgress: $('sel-progress'),
+      selStatus: $('sel-status'),
       vvCancel: $('vv-cancel'),
       vvProgress: $('vv-progress'),
     };
@@ -1153,6 +1250,7 @@
       { key: 'B', label: 'B：管轄外スイッチ' },
       { key: 'C', label: 'C：自分時間へ招待（{task} 入り）' },
       { key: 'D', label: 'D：フロー保護・肯定' },
+      { key: 'E', label: 'E：五感リセット' },
       { key: 'U', label: 'オリジナルのセリフ' },
     ];
 
@@ -1201,7 +1299,7 @@
     }
 
     function categoryOf(id) {
-      return /^[A-D]\d\d$/.test(id) ? id[0] : 'U';
+      return /^[A-E]\d\d$/.test(id) ? id[0] : 'U';
     }
 
     function hasClip(id) {
@@ -1330,6 +1428,7 @@
       busy: false,
       abort: null,
     };
+    const vvSelected = new Set();  // 一括生成のためにチェックしたセリフID
 
     function vvBase() {
       return state.voicevox.url.trim().replace(/\/+$/, '');
@@ -1396,10 +1495,17 @@
     }
 
     let vvStatusTimer = 0;
+    // 一括生成バーはリストの近くにあるので、同じ内容をそちらにも出す
     function setVvStatus(text, ms = 10000) {
       el.vvStatus.textContent = text;
+      el.selStatus.textContent = text;
       clearTimeout(vvStatusTimer);
-      if (text && ms) vvStatusTimer = setTimeout(() => { el.vvStatus.textContent = ''; }, ms);
+      if (text && ms) {
+        vvStatusTimer = setTimeout(() => {
+          el.vvStatus.textContent = '';
+          el.selStatus.textContent = '';
+        }, ms);
+      }
     }
 
     function markVvDisconnected() {
@@ -1516,9 +1622,8 @@
       vv.abort = new AbortController();
       const signal = vv.abort.signal;
       ensureAudioContext();
-      el.vvProgress.max = ids.length;
-      el.vvProgress.value = 0;
-      el.vvProgress.hidden = false;
+      const bars = [el.vvProgress, el.selProgress];
+      bars.forEach((bar) => { bar.max = ids.length; bar.value = 0; bar.hidden = false; });
       renderVv();
       renderClipList();
 
@@ -1535,6 +1640,7 @@
           const file = new File([data], `VOICEVOX_${state.voicevox.speakerLabel}_${id}.wav`, { type: 'audio/wav' });
           await saveClip(id, file);
           done++;
+          vvSelected.delete(id);   // できたものはチェックを外す（失敗したものは残して再挑戦しやすく）
           renderClipList();
         } catch (e) {
           if (e instanceof VvError && e.kind === 'aborted') break;
@@ -1543,13 +1649,13 @@
           // 接続そのものができないときは残りも失敗するので打ち切る
           if (e instanceof VvError && (e.kind === 'network' || e.kind === 'forbidden')) break;
         }
-        el.vvProgress.value = done + failed.length;
+        bars.forEach((bar) => { bar.value = done + failed.length; });
       }
 
       const aborted = signal.aborted;
       vv.busy = false;
       vv.abort = null;
-      el.vvProgress.hidden = true;
+      bars.forEach((bar) => { bar.hidden = true; });
       if (lastError instanceof VvError && (lastError.kind === 'network' || lastError.kind === 'forbidden')) {
         vv.connected = false;
       }
@@ -1605,9 +1711,61 @@
         : `このページ（${location.origin}）から接続する場合`;
       el.vvOriginCode.textContent = pageOriginForVv();
       el.vvSettingLink.href = `${vvBase() || 'http://127.0.0.1:50021'}/setting`;
-      [el.vvPreview, el.vvGenMissing, el.vvGenAll, el.vvSpeaker, el.vvConnect, el.vvUrl]
+      [el.vvPreview, el.vvGenMissing, el.vvSpeaker, el.vvConnect, el.vvUrl,
+        el.selectAll, el.selectMissing, el.selectNone]
         .forEach((node) => { node.disabled = vv.busy; });
       el.vvCancel.hidden = !vv.busy;
+      el.selCancel.hidden = !vv.busy;
+      renderSelection();
+    }
+
+    // ---------- チェックしたセリフの一括生成 ----------
+    function renderSelection() {
+      const known = new Set(allMessages().map((m) => m.id));
+      vvSelected.forEach((id) => { if (!known.has(id)) vvSelected.delete(id); });
+      el.selectBar.hidden = !vv.connected;
+      el.selectHint.hidden = vv.connected;
+      const n = vvSelected.size;
+      let withClip = 0;
+      vvSelected.forEach((id) => { if (hasClip(id)) withClip++; });
+      el.selectCount.textContent = `チェックしたセリフ：${n} 件`
+        + (withClip ? `（うち ${withClip} 件は音声あり → 作り直し）` : '');
+      el.genSelected.textContent = n ? `チェックした ${n} 件を生成` : 'チェックしたセリフを生成';
+      el.genSelected.disabled = vv.busy || !n || !audioStoreAvailable;
+
+      // 見出しのチェックボックス（グループ全体）とセリフごとのチェックボックスを同期
+      el.clipGroups.querySelectorAll('input.pick').forEach((box) => {
+        const id = box.closest('.clip-item').dataset.id;
+        box.checked = vvSelected.has(id);
+        box.disabled = vv.busy;
+        box.closest('.clip-item').classList.toggle('is-picked', box.checked);
+      });
+      el.clipGroups.querySelectorAll('input.pick-group').forEach((box) => {
+        const ids = allMessages().filter((m) => categoryOf(m.id) === box.dataset.group).map((m) => m.id);
+        const picked = ids.filter((id) => vvSelected.has(id)).length;
+        box.checked = picked > 0 && picked === ids.length;
+        box.indeterminate = picked > 0 && picked < ids.length;
+        box.disabled = vv.busy;
+      });
+    }
+
+    function setSelected(ids, on = true) {
+      ids.forEach((id) => { if (on) vvSelected.add(id); else vvSelected.delete(id); });
+      renderSelection();
+    }
+
+    function generateSelected() {
+      const ids = allMessages().map((m) => m.id).filter((id) => vvSelected.has(id));
+      if (!ids.length) {
+        setVvStatus('生成するセリフにチェックを入れてください。');
+        return;
+      }
+      const overwrite = ids.filter(hasClip).length;
+      if (overwrite) {
+        const ok = window.confirm(`チェックした ${ids.length} 件のうち ${overwrite} 件はすでに音声があり、新しい音声に置き換わります。よろしいですか？`);
+        if (!ok) return;
+      }
+      vvGenerateBatch(ids);
     }
 
     async function saveClip(id, file) {
@@ -1650,9 +1808,9 @@
 
     function matchFileToMessage(fileName) {
       const base = fileName.replace(/\.[^.]+$/, '').normalize('NFKC');
-      // 1) ファイル名にセリフID（A01〜D05）が含まれている
-      const idHit = base.match(/(?:^|[^A-Za-z0-9])([A-Da-d]0[1-5])(?![0-9])/);
-      if (idHit) return idHit[1].toUpperCase();
+      // 1) ファイル名にセリフID（A01〜E10）が含まれている
+      const idHit = base.match(/(?:^|[^A-Za-z0-9])([A-Ea-e](?:0[1-9]|10))(?![0-9])/);
+      if (idHit && MESSAGES.some((m) => m.id === idHit[1].toUpperCase())) return idHit[1].toUpperCase();
       // 2) VOICEVOX の書き出し名など、セリフの冒頭がファイル名に含まれている
       const normBase = normalizeForMatch(base);
       const task = currentTask() || 'やりたいこと';
@@ -1999,8 +2157,16 @@
       const isCustom = categoryOf(m.id) === 'U';
       const name = isCustom ? 'オリジナルのセリフ' : `セリフ ${m.id}`;
 
-      const head = document.createElement('div');
+      // VOICEVOX に接続中は、セリフ全体をラベルにしてチェックボックスを付ける
+      const head = document.createElement(vv.connected ? 'label' : 'div');
       head.className = 'clip-head';
+      if (vv.connected) {
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.className = 'pick';
+        box.setAttribute('aria-label', `${name}をまとめて生成する対象にする`);
+        head.append(box);
+      }
       const badge = document.createElement('span');
       badge.className = 'badge';
       badge.textContent = isCustom ? '自作' : m.id;
@@ -2054,7 +2220,18 @@
         const group = document.createElement('section');
         group.className = 'clip-group';
         const h = document.createElement('h4');
-        h.textContent = cat.label;
+        if (vv.connected) {
+          const label = document.createElement('label');
+          label.className = 'check';
+          const box = document.createElement('input');
+          box.type = 'checkbox';
+          box.className = 'pick-group';
+          box.dataset.group = cat.key;
+          label.append(box, `${cat.label}（${items.length}）`);
+          h.append(label);
+        } else {
+          h.textContent = `${cat.label}（${items.length}）`;
+        }
         const ul = document.createElement('ul');
         ul.className = 'clip-list';
         items.forEach((m) => ul.appendChild(renderClipItem(m, task)));
@@ -2062,6 +2239,7 @@
         frag.appendChild(group);
       });
       el.clipGroups.replaceChildren(frag);
+      renderSelection();
 
       let total = 0;
       clipMeta.forEach((meta) => { total += meta.size; });
@@ -3086,6 +3264,15 @@
     el.exportClips.addEventListener('click', exportClips);
 
     el.clipGroups.addEventListener('change', async (e) => {
+      if (e.target.matches('input.pick')) {
+        setSelected([e.target.closest('.clip-item').dataset.id], e.target.checked);
+        return;
+      }
+      if (e.target.matches('input.pick-group')) {
+        const ids = allMessages().filter((m) => categoryOf(m.id) === e.target.dataset.group).map((m) => m.id);
+        setSelected(ids, e.target.checked);
+        return;
+      }
       const input = e.target.closest('input[type="file"]');
       if (!input) return;
       const id = input.closest('.clip-item').dataset.id;
@@ -3179,20 +3366,26 @@
     el.vvGenMissing.addEventListener('click', () => {
       const ids = allMessages().filter((m) => !hasClip(m.id)).map((m) => m.id);
       if (!ids.length) {
-        setVvStatus('すべてのセリフに音声があります。作り直す場合は「すべて生成し直す」を押してください。');
+        setVvStatus('すべてのセリフに音声があります。作り直す場合は、下の「セリフごとの音声」でチェックを入れて生成してください。');
         return;
       }
       vvGenerateBatch(ids);
     });
 
-    el.vvGenAll.addEventListener('click', () => {
-      const ok = window.confirm('すべてのセリフの音声を VOICEVOX で作り直します。取り込んだファイルも置き換わります。よろしいですか？');
-      if (ok) vvGenerateBatch(allMessages().map((m) => m.id));
+    el.selectAll.addEventListener('click', () => setSelected(allMessages().map((m) => m.id)));
+    el.selectMissing.addEventListener('click', () => {
+      vvSelected.clear();
+      setSelected(allMessages().filter((m) => !hasClip(m.id)).map((m) => m.id));
     });
+    el.selectNone.addEventListener('click', () => {
+      vvSelected.clear();
+      renderSelection();
+    });
+    el.genSelected.addEventListener('click', generateSelected);
 
-    el.vvCancel.addEventListener('click', () => {
+    [el.vvCancel, el.selCancel].forEach((button) => button.addEventListener('click', () => {
       if (vv.abort) vv.abort.abort();
-    });
+    }));
 
     el.customForm.addEventListener('submit', async (e) => {
       e.preventDefault();
