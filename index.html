@@ -781,13 +781,21 @@
             <section class="sub-section" aria-labelledby="bulk-heading">
               <h3 id="bulk-heading">ファイルからまとめて取り込む</h3>
               <div class="row">
-                <label class="file-button is-primary">音声ファイルを選ぶ
-                  <input type="file" id="bulk-input" class="visually-hidden" accept="audio/*,.wav" multiple aria-describedby="bulk-hint">
+                <label class="file-button is-primary">音声ファイル・ZIP を選ぶ
+                  <input type="file" id="bulk-input" class="visually-hidden" accept="audio/*,.wav,.zip,application/zip" multiple aria-describedby="bulk-hint">
                 </label>
                 <button type="button" id="copy-lines">セリフ一覧をコピー</button>
               </div>
-              <p class="hint" id="bulk-hint">ファイル名にセリフID（例：<code>A01.wav</code>）を入れるか、VOICEVOX で書き出したファイル名（セリフの冒頭が入る）のままなら、自動でセリフに割り当てます。</p>
+              <p class="hint" id="bulk-hint">ファイル名にセリフID（例：<code>A01.wav</code>）を入れるか、VOICEVOX で書き出したファイル名（セリフの冒頭が入る）のままなら、自動でセリフに割り当てます。下の「まとめて書き出す」で作った ZIP も、そのまま選べます。</p>
               <p class="hint">「セリフ一覧をコピー」は 1 行 1 セリフのテキストを書き出します。VOICEVOX の「テキスト読み込み」や VoxCPM の入力にそのまま使えます。</p>
+            </section>
+
+            <section class="sub-section" aria-labelledby="export-heading">
+              <h3 id="export-heading">まとめて書き出す（ほかの端末へ移す）</h3>
+              <div class="row">
+                <button type="button" id="export-clips" aria-describedby="export-hint">音声を ZIP で書き出す</button>
+              </div>
+              <p class="hint" id="export-hint">保存中のカスタム音声（VOICEVOX で生成したものを含む）と、音声つきのオリジナルのセリフを、1 つの ZIP ファイルにまとめます。AirDrop やクラウドストレージでスマホに送り、スマホ側の「音声ファイル・ZIP を選ぶ」で取り込めます。</p>
             </section>
 
             <p class="clip-status" id="clip-status" role="status" aria-live="polite"></p>
@@ -962,6 +970,7 @@
       audioModeRadios: document.querySelectorAll('input[name="audio-mode"]'),
       bulkInput: $('bulk-input'),
       copyLines: $('copy-lines'),
+      exportClips: $('export-clips'),
       clipStatus: $('clip-status'),
       clipGroups: $('clip-groups'),
       storageUsage: $('storage-usage'),
@@ -1672,7 +1681,21 @@
       const assigned = [];
       const unmatched = [];
       const failed = [];
+      const plain = [];
+      let addedLines = 0;
       for (const file of files) {
+        if (!isZipFile(file)) { plain.push(file); continue; }
+        try {
+          const r = await importZip(file);
+          assigned.push(...r.assigned);
+          failed.push(...r.failed);
+          plain.push(...r.rest);
+          addedLines += r.addedLines;
+        } catch (e) {
+          failed.push(`「${file.name}」を開けませんでした（${e.message}）。`);
+        }
+      }
+      for (const file of plain) {
         const id = matchFileToMessage(file.name);
         if (!id) { unmatched.push(file.name); continue; }
         try {
@@ -1684,10 +1707,254 @@
       }
       renderClipList();
       const parts = [];
-      if (assigned.length) parts.push(`${assigned.length} 件を割り当てました（${assigned.join('・')}）。`);
+      if (assigned.length) parts.push(`${assigned.length} 件を割り当てました（${assigned.map(labelForStatus).join('・')}）。`);
+      if (addedLines) parts.push(`オリジナルのセリフを ${addedLines} 件追加しました。`);
       if (unmatched.length) parts.push(`セリフが分からなかったファイル：${unmatched.join('、')}（各セリフの「音声を選ぶ」から設定できます）。`);
       if (failed.length) parts.push(failed.join(' '));
       setClipStatus(parts.join(' ') || 'ファイルが選ばれていません。', 15000);
+    }
+
+    function labelForStatus(id) {
+      return categoryOf(id) === 'U' ? 'オリジナル' : id;
+    }
+
+    // ============================================================
+    // ZIP での書き出し・取り込み（ほかの端末へ音声を移す）
+    //   書き出しは無圧縮 ZIP。取り込みは無圧縮と deflate（DecompressionStream）に対応
+    // ============================================================
+    const ZIP_MANIFEST = 'mytime-anchor.json';
+    const AUDIO_EXT_TYPES = {
+      wav: 'audio/wav', mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg',
+      oga: 'audio/ogg', opus: 'audio/ogg', flac: 'audio/flac', webm: 'audio/webm', caf: 'audio/x-caf',
+      aif: 'audio/aiff', aiff: 'audio/aiff',
+    };
+
+    function extOf(name) {
+      const m = name.match(/\.([A-Za-z0-9]{1,5})$/);
+      return m ? m[1].toLowerCase() : '';
+    }
+
+    function baseName(path) {
+      return path.split('/').pop();
+    }
+
+    function isZipFile(file) {
+      return extOf(file.name) === 'zip' || /zip/.test(file.type);
+    }
+
+    let crcTable = null;
+    function crc32(bytes) {
+      if (!crcTable) {
+        crcTable = new Uint32Array(256);
+        for (let n = 0; n < 256; n++) {
+          let c = n;
+          for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+          crcTable[n] = c >>> 0;
+        }
+      }
+      let crc = 0xffffffff;
+      for (let i = 0; i < bytes.length; i++) crc = crcTable[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+      return (crc ^ 0xffffffff) >>> 0;
+    }
+
+    // entries: [{ name, data: Uint8Array }] → 無圧縮 ZIP の Blob
+    function buildZip(entries) {
+      const enc = new TextEncoder();
+      const now = new Date();
+      const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+      const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+      const parts = [];
+      const central = [];
+      let offset = 0;
+      for (const e of entries) {
+        const name = enc.encode(e.name);
+        const crc = crc32(e.data);
+        const local = new DataView(new ArrayBuffer(30));
+        local.setUint32(0, 0x04034b50, true);
+        local.setUint16(4, 20, true);
+        local.setUint16(6, 0x0800, true);      // ファイル名は UTF-8
+        local.setUint16(8, 0, true);           // 無圧縮
+        local.setUint16(10, dosTime, true);
+        local.setUint16(12, dosDate, true);
+        local.setUint32(14, crc, true);
+        local.setUint32(18, e.data.length, true);
+        local.setUint32(22, e.data.length, true);
+        local.setUint16(26, name.length, true);
+        local.setUint16(28, 0, true);
+        parts.push(local.buffer, name, e.data);
+
+        const cd = new DataView(new ArrayBuffer(46));
+        cd.setUint32(0, 0x02014b50, true);
+        cd.setUint16(4, 20, true);
+        cd.setUint16(6, 20, true);
+        cd.setUint16(8, 0x0800, true);
+        cd.setUint16(10, 0, true);
+        cd.setUint16(12, dosTime, true);
+        cd.setUint16(14, dosDate, true);
+        cd.setUint32(16, crc, true);
+        cd.setUint32(20, e.data.length, true);
+        cd.setUint32(24, e.data.length, true);
+        cd.setUint16(28, name.length, true);
+        cd.setUint32(42, offset, true);
+        central.push(cd.buffer, name);
+        offset += 30 + name.length + e.data.length;
+      }
+      const cdSize = central.reduce((n, p) => n + p.byteLength, 0);
+      const end = new DataView(new ArrayBuffer(22));
+      end.setUint32(0, 0x06054b50, true);
+      end.setUint16(8, entries.length, true);
+      end.setUint16(10, entries.length, true);
+      end.setUint32(12, cdSize, true);
+      end.setUint32(16, offset, true);
+      return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
+    }
+
+    // ZIP を開いて [{ name, data: Uint8Array }] を返す（フォルダ・macOS の付随ファイルは除く）
+    async function readZip(file) {
+      const buf = new Uint8Array(await file.arrayBuffer());
+      const view = new DataView(buf.buffer);
+      let eocd = -1;
+      for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
+        if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      }
+      if (eocd < 0) throw new Error('ZIP ファイルではないようです');
+      const count = view.getUint16(eocd + 10, true);
+      let p = view.getUint32(eocd + 16, true);
+      const utf8 = new TextDecoder();
+      const out = [];
+      for (let i = 0; i < count; i++) {
+        if (view.getUint32(p, true) !== 0x02014b50) throw new Error('ZIP の目次が壊れています');
+        const method = view.getUint16(p + 10, true);
+        const csize = view.getUint32(p + 20, true);
+        const nameLen = view.getUint16(p + 28, true);
+        const extraLen = view.getUint16(p + 30, true);
+        const commentLen = view.getUint16(p + 32, true);
+        const localOffset = view.getUint32(p + 42, true);
+        const name = utf8.decode(buf.subarray(p + 46, p + 46 + nameLen)).normalize('NFC');
+        p += 46 + nameLen + extraLen + commentLen;
+        const base = baseName(name);
+        if (name.endsWith('/') || name.startsWith('__MACOSX/') || base.startsWith('.')) continue;
+        const lNameLen = view.getUint16(localOffset + 26, true);
+        const lExtraLen = view.getUint16(localOffset + 28, true);
+        const start = localOffset + 30 + lNameLen + lExtraLen;
+        const raw = buf.subarray(start, start + csize);
+        let data;
+        if (method === 0) {
+          data = raw;
+        } else if (method === 8 && 'DecompressionStream' in window) {
+          const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+          data = new Uint8Array(await new Response(stream).arrayBuffer());
+        } else {
+          continue; // 未対応の圧縮方式
+        }
+        out.push({ name, data });
+      }
+      return out;
+    }
+
+    async function importZip(zipFile) {
+      const entries = await readZip(zipFile);
+      const result = { assigned: [], failed: [], rest: [], addedLines: 0 };
+      const byBase = new Map(entries.map((e) => [baseName(e.name), e]));
+      const toFile = (e) => {
+        const name = baseName(e.name);
+        return new File([e.data], name, { type: AUDIO_EXT_TYPES[extOf(name)] || '' });
+      };
+      const used = new Set();
+      const manifestEntry = byBase.get(ZIP_MANIFEST);
+      if (manifestEntry) {
+        used.add(manifestEntry);
+        let manifest;
+        try {
+          manifest = JSON.parse(new TextDecoder().decode(manifestEntry.data));
+        } catch (e) {
+          manifest = null;
+        }
+        const list = manifest && Array.isArray(manifest.messages) ? manifest.messages : [];
+        for (const m of list) {
+          if (!m || typeof m.id !== 'string' || typeof m.file !== 'string') continue;
+          const entry = byBase.get(baseName(m.file));
+          if (!entry || !AUDIO_EXT_TYPES[extOf(entry.name)]) continue;
+          used.add(entry);
+          let id = null;
+          if (MESSAGES.some((x) => x.id === m.id)) {
+            id = m.id;
+          } else if (typeof m.text === 'string' && m.text.trim()) {
+            // オリジナルのセリフ：同じ文があればそれに、なければ追加する
+            const text = m.text.trim().slice(0, 100);
+            const same = state.customMessages.find((x) => x.text === text);
+            if (same) {
+              id = same.id;
+            } else {
+              id = /^U[0-9a-z]+$/.test(m.id) && !allMessages().some((x) => x.id === m.id)
+                ? m.id
+                : `U${Date.now().toString(36)}${result.addedLines}`;
+              state.customMessages.push({ id, text });
+              saveState();
+              result.addedLines++;
+            }
+          }
+          if (!id) continue;
+          try {
+            await saveClip(id, toFile(entry));
+            result.assigned.push(id);
+          } catch (e) {
+            result.failed.push(e.message);
+          }
+        }
+      }
+      // 目録にない音声ファイルは、ファイル名から割り当てる
+      for (const e of entries) {
+        if (!used.has(e) && AUDIO_EXT_TYPES[extOf(e.name)]) result.rest.push(toFile(e));
+      }
+      return result;
+    }
+
+    function safeFilePart(text) {
+      return text
+        .replaceAll('{task}', 'task')
+        .replace(/[\\/:*?"<>|\s]+/g, '_')
+        .replace(/^[._]+|[._]+$/g, '')
+        .slice(0, 24);
+    }
+
+    function exportClips() {
+      const enc = new TextEncoder();
+      const entries = [];
+      const messages = [];
+      for (const m of allMessages()) {
+        const raw = clipRaw.get(m.id);
+        if (!raw) continue;
+        const meta = clipMeta.get(m.id) || {};
+        const ext = AUDIO_EXT_TYPES[extOf(meta.name || '')] ? extOf(meta.name) : 'wav';
+        const file = `${m.id}_${safeFilePart(m.text)}.${ext}`;
+        entries.push({ name: file, data: new Uint8Array(raw) });
+        messages.push({ id: m.id, text: m.text, file });
+      }
+      if (!entries.length) {
+        setClipStatus('書き出せるカスタム音声がまだありません。');
+        return;
+      }
+      const manifest = {
+        app: 'MyTime Anchor',
+        format: 1,
+        exportedAt: new Date().toISOString(),
+        note: '「音声ファイル・ZIP を選ぶ」でこの ZIP を選ぶと、セリフと音声をまとめて取り込めます。',
+        messages,
+      };
+      entries.unshift({ name: ZIP_MANIFEST, data: enc.encode(JSON.stringify(manifest, null, 2)) });
+      const blob = buildZip(entries);
+      const d = new Date();
+      const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `mytime-anchor-voices-${stamp}.zip`;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      setClipStatus(`${messages.length} 件の音声を ZIP にまとめました（${formatBytes(blob.size)}）。スマホに送って「音声ファイル・ZIP を選ぶ」で取り込めます。`, 15000);
     }
 
     async function copyLines() {
@@ -1798,6 +2065,7 @@
 
       let total = 0;
       clipMeta.forEach((meta) => { total += meta.size; });
+      el.exportClips.disabled = clipMeta.size === 0;
       el.storageUsage.textContent = clipMeta.size
         ? `保存中のカスタム音声：${clipMeta.size} 件・${formatBytes(total)}`
         : 'カスタム音声はまだありません。';
@@ -2815,6 +3083,7 @@
     });
 
     el.copyLines.addEventListener('click', copyLines);
+    el.exportClips.addEventListener('click', exportClips);
 
     el.clipGroups.addEventListener('change', async (e) => {
       const input = e.target.closest('input[type="file"]');
