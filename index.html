@@ -4,6 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="叱らずに、そっと『自分の時間』へ連れ戻す音声アンカー">
+  <meta name="theme-color" content="#f5efe3">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="MyTime">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <script>
+    // file:// で開いたときはマニフェストを読み込めない（エラーになる）ので、http(s) のときだけ付ける
+    if (location.protocol !== 'file:') {
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = 'manifest.webmanifest';
+      document.head.appendChild(link);
+    }
+  </script>
   <title>MyTime Anchor</title>
   <style>
     :root {
@@ -78,6 +94,7 @@
     }
     .quick-toggles {
       display: flex;
+      flex-wrap: wrap;
       gap: 6px;
     }
 
@@ -554,9 +571,10 @@
   <div class="app">
     <header class="app-header">
       <h1>MyTime Anchor<small>叱らずに、そっと自分の時間へ</small></h1>
-      <div class="quick-toggles" role="group" aria-label="通知と音の切り替え">
+      <div class="quick-toggles" role="group" aria-label="通知・音・画面の切り替え">
         <button type="button" class="toggle" id="notify-toggle" aria-pressed="false">🔔 通知オフ</button>
         <button type="button" class="toggle" id="mute-toggle" aria-pressed="false">🔊 音あり</button>
+        <button type="button" class="toggle" id="wake-toggle" aria-pressed="true" hidden>☀️ 画面キープ</button>
       </div>
     </header>
 
@@ -807,6 +825,7 @@
       intervalSeconds: 1800,
       muted: false,
       notificationsEnabled: false,
+      keepAwake: true,             // タイマー中は画面を消さない（Wake Lock）
       audioMode: 'prefer-custom',  // 'prefer-custom' | 'custom-only' | 'tts'
       voiceSettings: { voiceName: '', volume: 0.7, rate: 0.9 },
       lastMessageId: '',
@@ -872,6 +891,7 @@
       status: $('status-line'),
       notifyToggle: $('notify-toggle'),
       muteToggle: $('mute-toggle'),
+      wakeToggle: $('wake-toggle'),
       taskInput: $('task-input'),
       countdown: $('countdown'),
       timerState: $('timer-state'),
@@ -1767,26 +1787,44 @@
     // デスクトップ通知（Web Notifications API）
     // ============================================================
     const notifySupported = 'Notification' in window;
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches
+      || window.navigator.standalone === true;
 
     function notificationsActive() {
       return notifySupported && state.notificationsEnabled && Notification.permission === 'granted';
     }
 
+    function notifyUnsupportedMessage() {
+      return isIOS && !isStandalone
+        ? 'iPhone / iPad では、共有メニューの「ホーム画面に追加」から開くと通知を使えます（iOS 16.4 以降）。'
+        : 'このブラウザは通知に対応していません。';
+    }
+
     function showNotification(text) {
       if (!notificationsActive()) return;
+      const options = {
+        body: text,
+        tag: 'mytime-anchor',
+        renotify: true,
+        icon: 'icons/icon-192.png',
+        badge: 'icons/icon-192.png',
+      };
+      // スマホ（Android / iOS のホーム画面アプリ）は Service Worker 経由でしか通知を出せない
+      if (swRegistration && swRegistration.showNotification) {
+        swRegistration.showNotification('MyTime Anchor', options).catch(() => {});
+        return;
+      }
       try {
-        const n = new Notification('MyTime Anchor', {
-          body: text,
-          tag: 'mytime-anchor',
-          renotify: true,
-        });
+        const n = new Notification('MyTime Anchor', options);
         n.onclick = () => { window.focus(); n.close(); };
       } catch (e) { /* 一部環境では new Notification が使えない */ }
     }
 
     async function onNotifyToggle() {
       if (!notifySupported) {
-        setStatus('このブラウザはデスクトップ通知に対応していません。');
+        setStatus(notifyUnsupportedMessage(), 8000);
         return;
       }
       if (state.notificationsEnabled) {
@@ -1814,6 +1852,65 @@
         setStatus('通知は許可されませんでした。必要になったらもう一度押してください。');
       }
       renderToggles();
+    }
+
+    // ============================================================
+    // ホーム画面アプリ（PWA）: Service Worker
+    // ============================================================
+    let swRegistration = null;
+
+    function registerServiceWorker() {
+      if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+      navigator.serviceWorker.register('sw.js')
+        .then((reg) => { swRegistration = reg; })
+        .catch(() => { /* 登録できなくてもアプリ本体は動く */ });
+    }
+
+    // ============================================================
+    // 画面キープ（Screen Wake Lock API）
+    // タイマーが動いている間だけ、画面が自動で消えないようにする
+    // ============================================================
+    const wakeLockSupported = 'wakeLock' in navigator;
+    let wakeLock = null;
+    let wakeLockPending = false;
+    let wakeLockWarned = false;
+
+    function wantWakeLock() {
+      return wakeLockSupported && state.keepAwake && timer.status === 'running'
+        && document.visibilityState === 'visible';
+    }
+
+    async function syncWakeLock() {
+      if (!wakeLockSupported) return;
+      if (wantWakeLock()) {
+        if (wakeLock || wakeLockPending) return;
+        wakeLockPending = true;
+        try {
+          const sentinel = await navigator.wakeLock.request('screen');
+          sentinel.addEventListener('release', () => {
+            if (wakeLock === sentinel) wakeLock = null;
+          });
+          wakeLock = sentinel;
+          wakeLockWarned = false;
+          // 待っている間に停止された場合はすぐ手放す
+          if (!wantWakeLock()) releaseWakeLock();
+        } catch (e) {
+          if (!wakeLockWarned && document.visibilityState === 'visible') {
+            wakeLockWarned = true;
+            setStatus('画面キープを使えませんでした（省電力モード中などは使えないことがあります）。', 8000);
+          }
+        } finally {
+          wakeLockPending = false;
+        }
+      } else if (wakeLock) {
+        releaseWakeLock();
+      }
+    }
+
+    function releaseWakeLock() {
+      const sentinel = wakeLock;
+      wakeLock = null;
+      if (sentinel) sentinel.release().catch(() => {});
     }
 
     // ============================================================
@@ -2040,6 +2137,7 @@
       const labels = { idle: '停止中', running: '次の声かけまで', paused: '一時停止中' };
       el.timerState.textContent = labels[timer.status];
       el.startPause.textContent = timer.status === 'running' ? '一時停止' : timer.status === 'paused' ? '再開' : '開始';
+      syncWakeLock();
     }
 
     function renderToggles() {
@@ -2052,10 +2150,18 @@
       const active = notificationsActive();
       el.notifyToggle.setAttribute('aria-pressed', String(active));
       el.notifyToggle.textContent = active ? '🔔 通知オン' : '🔕 通知オフ';
-      el.notifyToggle.disabled = !notifySupported;
+      // iOS のブラウザでは押せるままにして、押したときにホーム画面追加の案内を出す
+      el.notifyToggle.disabled = !notifySupported && !isIOS;
       el.notifyToggle.title = notifySupported
-        ? '別のアプリを見ているときもデスクトップ通知でお知らせします'
-        : 'このブラウザはデスクトップ通知に対応していません';
+        ? '別のアプリを見ているときも通知でお知らせします'
+        : notifyUnsupportedMessage();
+
+      el.wakeToggle.hidden = !wakeLockSupported;
+      el.wakeToggle.setAttribute('aria-pressed', String(state.keepAwake));
+      el.wakeToggle.textContent = state.keepAwake ? '☀️ 画面キープ' : '🌙 画面キープなし';
+      el.wakeToggle.title = state.keepAwake
+        ? 'タイマーが動いている間は、画面が自動で消えないようにします'
+        : '画面は端末の設定どおりに消えます（消えると声かけが止まることがあります）';
     }
 
     function renderSettings() {
@@ -2114,6 +2220,18 @@
     });
 
     el.notifyToggle.addEventListener('click', onNotifyToggle);
+
+    el.wakeToggle.addEventListener('click', () => {
+      state.keepAwake = !state.keepAwake;
+      saveState();
+      renderToggles();
+      syncWakeLock();
+      setStatus(state.keepAwake
+        ? 'タイマーが動いている間は、画面を消さないようにします。'
+        : '画面キープをオフにしました。画面が消えると声かけが止まることがあります。');
+    });
+    // 別アプリから戻ったとき、画面キープを取り直す（裏に回ると自動で解除されるため）
+    document.addEventListener('visibilitychange', syncWakeLock);
 
     el.voiceSelect.addEventListener('change', () => {
       state.voiceSettings.voiceName = el.voiceSelect.value;
@@ -2302,6 +2420,7 @@
     // ============================================================
     if (![180, 300, 600, 900, 1800, 2700, 10].includes(state.intervalSeconds)) state.intervalSeconds = 1800;
     if (!AUDIO_MODES.includes(state.audioMode)) state.audioMode = 'prefer-custom';
+    if (typeof state.keepAwake !== 'boolean') state.keepAwake = true;
     {
       const v = Number(state.voiceSettings.volume);
       state.voiceSettings.volume = Number.isFinite(v) ? Math.min(1.5, Math.max(0, v)) : 0.7;
@@ -2331,6 +2450,7 @@
     }
 
     startTicker();
+    registerServiceWorker();
   })();
   </script>
 </body>
