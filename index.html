@@ -976,6 +976,7 @@
       audioMode: 'prefer-custom',  // 'prefer-custom' | 'custom-only' | 'tts'
       voiceSettings: { voiceName: '', volume: 0.7, rate: 0.9 },
       lastMessageId: '',
+      messageDeck: { left: [], used: [] },  // 一巡するまで同じセリフを出さないための山札（残り・出たもの）
       customMessages: [],          // [{ id: 'U...', text: '...' }]（音声本体は IndexedDB）
       voicevox: {
         url: 'http://127.0.0.1:50021',
@@ -1003,10 +1004,16 @@
             ? saved.customMessages.filter((m) => m && typeof m.id === 'string' && typeof m.text === 'string')
             : [],
           dailyLogs: { ...(saved.dailyLogs || {}) },
+          messageDeck: normalizeDeck(saved.messageDeck),
         };
       } catch (e) {
         return structuredCloneSafe(DEFAULT_STATE);
       }
+    }
+
+    function normalizeDeck(d) {
+      const ids = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []);
+      return { left: ids(d && d.left), used: ids(d && d.used) };
     }
 
     function structuredCloneSafe(obj) {
@@ -2428,14 +2435,60 @@
         const withClip = pool.filter((m) => hasClip(m.id) || shouldGenerateLive({ template: m.text }));
         if (withClip.length) pool = withClip; // 1件もなければ全セリフ（読み上げ）に戻す
       }
-      const candidates = pool.filter((m) => m.id !== state.lastMessageId);
-      const list = candidates.length ? candidates : pool;
-      const msg = list[Math.floor(Math.random() * list.length)];
+      let msg;
       if (remember) {
+        msg = drawFromDeck(state.messageDeck, pool, state.lastMessageId);
         state.lastMessageId = msg.id;
         saveState();
+      } else {
+        // 試し聞きは山札を進めない
+        const candidates = pool.filter((m) => m.id !== state.lastMessageId);
+        const list = candidates.length ? candidates : pool;
+        msg = list[Math.floor(Math.random() * list.length)];
       }
       return { id: msg.id, template: msg.text, text: msg.text.replaceAll('{task}', task) };
+    }
+
+    // ---------- 山札：候補を全部ランダムに並べて順に出し、出し切ったら並べ直す ----------
+    function shuffleInPlace(a) {
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // deck を書き換えて、pool の中から次のセリフを返す
+    function drawFromDeck(deck, pool, lastId) {
+      const ids = pool.map((m) => m.id);
+      const inPool = new Set(ids);
+      // いまの候補にないもの（削除したセリフ、{task} が空になった C など）は飛ばす
+      deck.left = deck.left.filter((id) => inPool.has(id));
+      // この一巡でまだ出ていない新しい候補（追加したセリフなど）は、残りの中のランダムな位置に混ぜる
+      const known = new Set(deck.left.concat(deck.used));
+      ids.filter((id) => !known.has(id)).forEach((id) => {
+        deck.left.splice(Math.floor(Math.random() * (deck.left.length + 1)), 0, id);
+      });
+      if (!deck.left.length) {
+        deck.left = shuffleInPlace(ids.slice());
+        deck.used = [];
+        // 並べ直した直後に、直前のセリフが続かないようにする
+        if (deck.left.length > 1 && deck.left[0] === lastId) {
+          const j = 1 + Math.floor(Math.random() * (deck.left.length - 1));
+          [deck.left[0], deck.left[j]] = [deck.left[j], deck.left[0]];
+        }
+      }
+      const id = deck.left.shift();
+      deck.used.push(id);
+      return pool.find((m) => m.id === id);
+    }
+
+    // 「裏でも鳴らす」で実際に流れたセリフを、山札でも出たことにする
+    function markDeckUsed(id) {
+      const deck = state.messageDeck;
+      const i = deck.left.indexOf(id);
+      if (i >= 0) deck.left.splice(i, 1);
+      if (!deck.used.includes(id)) deck.used.push(id);
     }
 
     // ============================================================
@@ -2558,10 +2611,10 @@
       const task = currentTask();
       const list = [];
       let last = state.lastMessageId;
+      // 本物の山札の写しから順番を決める（本物は、実際に流れたときに bgTick で進める）
+      const deck = normalizeDeck(structuredCloneSafe(state.messageDeck));
       for (let i = 0; i < count; i++) {
-        const candidates = pool.filter((m) => m.id !== last);
-        const from = candidates.length ? candidates : pool;
-        const m = from[Math.floor(Math.random() * from.length)];
+        const m = drawFromDeck(deck, pool, last);
         last = m.id;
         list.push({ id: m.id, template: m.text, text: m.text.replaceAll('{task}', task) });
       }
@@ -2906,6 +2959,8 @@
       let idx = bg.shown;
       while (idx + 1 < bg.calls.length && bg.calls[idx + 1].at <= t) idx++;
       if (idx > bg.shown) {
+        // 画面ロック中に流れた分もまとめて「出た」ことにする
+        for (let k = bg.shown + 1; k <= idx; k++) markDeckUsed(bg.calls[k].msg.id);
         bg.shown = idx;
         const msg = bg.calls[idx].msg;
         state.lastMessageId = msg.id;
