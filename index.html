@@ -901,61 +901,63 @@
     // セリフマスター
     // ============================================================
     const MESSAGES = [
-      { id: 'A01', text: 'ちょっとひと息。いま、何をしてるところ？' },
-      { id: 'A02', text: 'いまの時間、自分のために使えてるかな？' },
-      { id: 'A03', text: 'いったん肩の力を抜いてみよう。いま画面に吸い込まれてない？' },
-      { id: 'A04', text: '少しだけ顔を上げて、遠くを3秒見てみてね。' },
-      { id: 'A05', text: 'いまやっていること、本当に今日やりたいことかな？' },
-      { id: 'A06', text: '深呼吸をひとつ。いまの気分は心地いいかな？それとも少し疲れてる？' },
-      { id: 'A07', text: 'いま開いているタブや画面、本当に今のあなたに必要かな？' },
-      { id: 'A08', text: 'ちょっと立ち止まってみよう。あと10分も同じことを続けていたい？' },
-      { id: 'A09', text: 'いま頭の中、自分のことでいっぱい？それとも誰かのこと？' },
-      { id: 'A10', text: '時間はあなたの味方だよ。ここからの30分、何に使いたい？' },
+      { id: 'A01', text: 'その作業、誰かに正式に頼まれたこと？ 頼まれていないなら、今すぐ手を止めよう。' },
+      { id: 'A02', text: 'あなたの時間はタダじゃないよ。頼まれていないお助けは、ここで終了。' },
+      { id: 'A03', text: '先回りして動くクセが出てない？ 自分の収益になることに時間を使おう。' },
+      { id: 'A04', text: '今やっているそれ、自分の懐に1円でも入る動きかな？ 違うなら画面を閉じよう。' },
+      { id: 'A05', text: '人のトラブル対応より、自分のビジネスと制作を優先する時間だよ。' },
+      { id: 'A06', text: '頼まれてもいないのに脳のメモリを使うのはもったいないよ。自分の仕事に戻ろう。' },
+      { id: 'A07', text: '無料のボランティアになってない？ その丁寧さ、自分の商品や発信に注ごう。' },
+      { id: 'A08', text: '他人の課題を解決しても、あなたの売上は増えないよ。さあ、自分の陣地へ帰ろう。' },
+      { id: 'A09', text: '気になっても、口も手も出さない練習。浮いた時間で自分の資産を1ミリ進めよう。' },
+      { id: 'A10', text: '誰かのための調整役はもう卒業。今日は自分の成果を作るプロとして動こう。' },
 
-      { id: 'B01', text: 'もし誰かのことでモヤモヤしてたら、それは相手の課題だよ。いったん閉じよう。' },
-      { id: 'B02', text: 'おっと、勝手におせっかいスイッチが入ってない？ はい、他人の人生会議は解散！' },
-      { id: 'B03', text: '人のために使おうとしているその優しさ、今は自分に返してあげよう。' },
-      { id: 'B04', text: '気になる連絡があっても、まずは10分だけ放置して大丈夫だよ。' },
-      { id: 'B05', text: '情報収集はおしまい。画面を閉じて、お茶か伸びをしよう。' },
-      { id: 'B06', text: '相手にもちゃんと自分の力があるよ。今はそっと見守ってお任せしよう。' },
-      { id: 'B07', text: 'もし「私がやらなきゃ」警報が鳴ってたら、それは古いクセかも。いったん深呼吸。' },
-      { id: 'B08', text: '通知の返事は今すぐじゃなくても世界は壊れないよ。自分のペースに戻ろう。' },
-      { id: 'B09', text: 'そのモヤモヤ、紙に1行だけ書いて駐車場に預けちゃおう。' },
-      { id: 'B10', text: '誰かの機嫌や予定まで背負わなくて大丈夫。ここから先は、あなたの時間だよ。' },
+      { id: 'B01', text: '買い物ページを開いてない？ 商品を選ぶ時間をお金を生む時間に変えよう。' },
+      { id: 'B02', text: 'レビュー比較の沼にハマってない？ 買うのはあと回し、今は作る側に戻ろう。' },
+      { id: 'B03', text: '何かを探すだけで30分溶かすのはもったいないよ。通販タブを今すぐ閉じよう。' },
+      { id: 'B04', text: '今日は「買う人」じゃなくて「届ける人」になる時間。カートは閉じて大丈夫。' },
+      { id: 'B05', text: 'セールやランキングより、自分の収益につながる作業のほうがずっとお得だよ。' },
+      { id: 'B06', text: '完璧な商品を探し続けるより、自分のアイデアを1つ形にするほうが気持ちいいよ。' },
+      { id: 'B07', text: 'お金を減らすリサーチになってない？ お金を増やすリサーチに切り替えよう。' },
+      { id: 'B08', text: '欲しいものリストは明日見ても逃げないよ。今の集中力は自分の制作に投資しよう。' },
+      { id: 'B09', text: '消費する側で終わらないで。画面を閉じて、価値を生み出す側へ移動しよう。' },
+      { id: 'B10', text: '買い物の迷いは脳のエネルギー泥棒だよ。タブを閉じて、自分の作品と向き合おう。' },
 
-      { id: 'C01', text: '今日やりたかった「{task}」、1分だけ触ってみない？' },
-      { id: 'C02', text: 'もし道草してたら、「{task}」の世界に戻っておいで。' },
-      { id: 'C03', text: '完璧にやらなくて大丈夫。「{task}」の最初の一歩だけ開いてみよう。' },
-      { id: 'C04', text: 'そろそろ自分の時間だよ。手帳か「{task}」、どっちにする？' },
-      { id: 'C05', text: 'せっかくの今日だもん、少しだけでも「{task}」を楽しもうよ。' },
-      { id: 'C06', text: '「{task}」が、あなたが戻ってくるのを待ってるよ。' },
-      { id: 'C07', text: 'うまくやろうとしなくていいよ。「{task}」でちょっと遊ぶ気分で始めてみよう。' },
-      { id: 'C08', text: '今の作業をひと区切りして、「{task}」に3分だけお引っ越ししない？' },
-      { id: 'C09', text: '未来の自分が喜ぶのはどっちかな？ 「{task}」を少しだけ進めてみよう。' },
-      { id: 'C10', text: 'もし迷ってたら、「{task}」の画面を開くだけで100点満点だよ。' },
+      { id: 'C01', text: '収益につながる一歩目、「{task}」を今から5分だけ進めてみよう。' },
+      { id: 'C02', text: '寄り道はここまで。自分の未来の売上のために、「{task}」を開こう。' },
+      { id: 'C03', text: '誰かのためでも買い物でもなく、今は「{task}」で自分の価値を作る時間だよ。' },
+      { id: 'C04', text: '「{task}」を少し前に進めるだけで、今日のあなたの資産が確実に増えるよ。' },
+      { id: 'C05', text: '迷ったら、「{task}」の画面を最前面に出してみよう。そこから流れが変わるよ。' },
+      { id: 'C06', text: '未来の収入源を育てよう。「{task}」の続きを1つだけ片づけてみない？' },
+      { id: 'C07', text: '完璧を目指さなくて大丈夫。「{task}」を雑にでも1歩進めた人が勝つよ。' },
+      { id: 'C08', text: '今この15分を「{task}」に投資したら、来月の自分がきっと感謝してくれるよ。' },
+      { id: 'C09', text: '消費モードから生産モードへ切り替え。「{task}」をスタートしよう。' },
+      { id: 'C10', text: 'あなたの才能を使う場所はここじゃない。「{task}」の作業に戻っておいで。' },
 
-      { id: 'D01', text: 'もし今、自分の好きなことに集中できてるなら最高！ そのまま続けてね。' },
-      { id: 'D02', text: 'いいペースで進めてるなら、延長ボタンを押してそのままで大丈夫だよ。' },
-      { id: 'D03', text: 'いま頑張ってるね。水分ひと口だけ飲んで、また続けよう。' },
-      { id: 'D04', text: '自分の時間を大事にできててえらい。その調子！' },
-      { id: 'D05', text: '順調ならそのままゴー。疲れてたら、ここで3分だけ休憩しよう。' },
-      { id: 'D06', text: '好きなことに夢中になれてる時間は宝物だよ。邪魔しないから続けてね。' },
-      { id: 'D07', text: 'ここまでちゃんと自分のペースを守れてるね。すごくいい感じだよ。' },
-      { id: 'D08', text: '集中できてるなら素晴らしい！ 目だけ少しパチパチして、そのまま続けよう。' },
-      { id: 'D09', text: 'たとえ少ししか進んでなくても、自分のために動けたなら大成功だよ。' },
-      { id: 'D10', text: '今が楽しいなら、それが一番の正解。延長して思いきり楽しんでね。' },
+      { id: 'D01', text: '今していること、半年後の自分の収益や実績に残る動きかな？' },
+      { id: 'D02', text: 'この1時間の時給、今いくら分の価値を生んでいるだろう？' },
+      { id: 'D03', text: '今の画面は「お金を払う画面」？ それとも「お金を生む画面」？' },
+      { id: 'D04', text: '自分の夢を叶えるための時間、今ちゃんと自分の手元にあるかな？' },
+      { id: 'D05', text: '誰かの都合やネットの広告に、あなたの貴重な集中力を渡さないでね。' },
+      { id: 'D06', text: '今日は「自分のためにお金を生む動き」を、もう1つできたかな？' },
+      { id: 'D07', text: '調べ物や準備だけで満足してない？ そろそろ手を動かしてアウトプットしよう。' },
+      { id: 'D08', text: 'その行動、あなたの口座残高とスキルを増やす方向に進んでいるかな？' },
+      { id: 'D09', text: '小さなアウトプットの積み重ねが、そのまま将来の自由と収益になるよ。' },
+      { id: 'D10', text: 'いったん背筋を伸ばして。ここから30分、いちばん価値が高い作業だけをやろう。' },
 
-      { id: 'E01', text: '椅子から立ち上がって、思いきり背伸びをしてみよう。肩をストンと落としてね。' },
-      { id: 'E02', text: '温かい飲み物を淹れたり、好きな香りを感じたりして、いったんリセットしよう。' },
-      { id: 'E03', text: '文字ばかり見て疲れてない？ ピンタレストで好きな色やデザインを眺めてもいいよ。' },
-      { id: 'E04', text: 'いったんデジタルから離れて、紙の手帳を開いてみない？' },
-      { id: 'E05', text: '首と肩をゆっくり回して、ふーっと息を長く吐き出してみよう。' },
-      { id: 'E06', text: 'ハンドクリームやミントで、ちょっとだけ気分を切り替えてみようか。' },
-      { id: 'E07', text: '窓の外か、2メートル以上先のものをぼんやり眺めて目を休めてね。' },
-      { id: 'E08', text: '画面を閉じて、冷たい水で手を洗ったり温かいカップを持ったりするとスッキリするよ。' },
-      { id: 'E09', text: '今日は自分のためにシールを1枚貼れるような、ちいさなご褒美時間を作ろう。' },
-      { id: 'E10', text: '頭がぎゅうぎゅうになってない？ お気に入りのペンで、手帳にひとこと書いてみよう。' },
+      { id: 'E01', text: '今まさに収益につながる作業ができているなら最高！ そのまま突き進もう。' },
+      { id: 'E02', text: '自分の資産を作る時間に集中できてるね。延長ボタンを押して波に乗ろう。' },
+      { id: 'E03', text: '素晴らしい集中力！ 頼まれていない雑用を断ち切れた自分を褒めてあげて。' },
+      { id: 'E04', text: '作る側として動けている今のあなたは最強だよ。水分をとってそのまま続けよう。' },
+      { id: 'E05', text: 'いい流れが来てるね。今は通知も買い物も全部スルーして、制作に没頭しよう。' },
+      { id: 'E06', text: '今日の1ミリが未来の大きな収益になるよ。そのまま自分のペースで進めてね。' },
+      { id: 'E07', text: 'ちゃんと自分の価値を育てる時間を使えてるね。プロの仕事ぶりだよ。' },
+      { id: 'E08', text: '集中モード継続中なら邪魔しないよ。ひと息ついて、次のステップへ進もう。' },
+      { id: 'E09', text: '消費の誘惑に勝って作業できてるの、本当にえらい。その調子で積み上げよう。' },
+      { id: 'E10', text: '今手が動いているなら大成功。終わったら、しっかりできた記録を残そうね。' },
     ];
+    // セリフを入れ替えたら変える（ID は同じまま文が変わるので、並び順の記録を最初からにする）
+    const MESSAGE_SET = 'v2';
 
     const EXTEND_SECONDS = 30 * 60;
     const CHIME_TO_SPEECH_MS = 500;
@@ -976,6 +978,7 @@
       audioMode: 'prefer-custom',  // 'prefer-custom' | 'custom-only' | 'tts'
       voiceSettings: { voiceName: '', volume: 0.7, rate: 0.9 },
       lastMessageId: '',
+      messageSet: MESSAGE_SET,
       messageDeck: { left: [], used: [] },  // 一巡するまで同じセリフを出さないための山札（残り・出たもの）
       customMessages: [],          // [{ id: 'U...', text: '...' }]（音声本体は IndexedDB）
       voicevox: {
@@ -1004,7 +1007,8 @@
             ? saved.customMessages.filter((m) => m && typeof m.id === 'string' && typeof m.text === 'string')
             : [],
           dailyLogs: { ...(saved.dailyLogs || {}) },
-          messageDeck: normalizeDeck(saved.messageDeck),
+          messageSet: MESSAGE_SET,
+          messageDeck: normalizeDeck(saved.messageSet === MESSAGE_SET ? saved.messageDeck : null),
         };
       } catch (e) {
         return structuredCloneSafe(DEFAULT_STATE);
@@ -1266,11 +1270,11 @@
     const AUDIO_MODES = ['prefer-custom', 'custom-only', 'tts'];
     const MAX_CLIP_BYTES = 20 * 1024 * 1024;
     const CATEGORIES = [
-      { key: 'A', label: 'A：基本チェック' },
-      { key: 'B', label: 'B：管轄外スイッチ' },
-      { key: 'C', label: 'C：自分時間へ招待（{task} 入り）' },
-      { key: 'D', label: 'D：フロー保護・肯定' },
-      { key: 'E', label: 'E：五感リセット' },
+      { key: 'A', label: 'A：無償奉仕ブレーキ' },
+      { key: 'B', label: 'B：消費ストップ' },
+      { key: 'C', label: 'C：収益タスクへ招待（{task} 入り）' },
+      { key: 'D', label: 'D：収益・資産マインド' },
+      { key: 'E', label: 'E：フロー保護・加速' },
       { key: 'U', label: 'オリジナルのセリフ' },
     ];
 
@@ -1308,6 +1312,7 @@
       };
     })();
 
+    const staleClips = new Set();  // 文が変わる前のセリフで作った音声のID（使わずに残してある）
     const clipMeta = new Map();    // id -> { name, size, duration }
     const clipRaw = new Map();     // id -> ArrayBuffer（元ファイル）
     const clipBuffers = new Map(); // id -> AudioBuffer（デコード済みキャッシュ）
@@ -1696,8 +1701,8 @@
       setVvStatus('試し聞きの音声を生成中…', 0);
       try {
         const sample = currentTask()
-          ? `今日やりたかった「${currentTask()}」、1分だけ触ってみない？`
-          : 'いまの時間、自分のために使えてるかな？';
+          ? MESSAGES.find((m) => m.id === 'C01').text.replaceAll('{task}', currentTask())
+          : MESSAGES[0].text;
         const buffer = await decodeArrayBuffer(await vvSynthesize(sample, { timeoutMs: 30000 }));
         if (token === voiceToken) playBuffer(buffer);
         setVvStatus(`${state.voicevox.speakerLabel} で再生しています。`);
@@ -1798,8 +1803,10 @@
       } catch (e) {
         throw new Error(`「${file.name}」は再生できない形式でした`);
       }
+      const msg = allMessages().find((m) => m.id === id);
       const record = {
         id,
+        text: msg ? msg.text : '',   // どの文の音声か（セリフを入れ替えたとき、古い音声を見分ける）
         name: file.name,
         type: file.type,
         size: file.size,
@@ -1808,6 +1815,7 @@
         updatedAt: Date.now(),
       };
       await AudioStore.put(record);
+      staleClips.delete(id);
       clipMeta.set(id, { name: record.name, size: record.size, duration: record.duration });
       clipRaw.set(id, raw);
       clipBuffers.set(id, buffer);
@@ -1861,6 +1869,7 @@
       const failed = [];
       const plain = [];
       let addedLines = 0;
+      let outdated = 0;
       for (const file of files) {
         if (!isZipFile(file)) { plain.push(file); continue; }
         try {
@@ -1869,6 +1878,7 @@
           failed.push(...r.failed);
           plain.push(...r.rest);
           addedLines += r.addedLines;
+          outdated += r.outdated;
         } catch (e) {
           failed.push(`「${file.name}」を開けませんでした（${e.message}）。`);
         }
@@ -1887,6 +1897,7 @@
       const parts = [];
       if (assigned.length) parts.push(`${assigned.length} 件を割り当てました（${assigned.map(labelForStatus).join('・')}）。`);
       if (addedLines) parts.push(`オリジナルのセリフを ${addedLines} 件追加しました。`);
+      if (outdated) parts.push(`${outdated} 件は、いまと違う文（前のセリフ）の音声なので取り込みませんでした。`);
       if (unmatched.length) parts.push(`セリフが分からなかったファイル：${unmatched.join('、')}（各セリフの「音声を選ぶ」から設定できます）。`);
       if (failed.length) parts.push(failed.join(' '));
       setClipStatus(parts.join(' ') || 'ファイルが選ばれていません。', 15000);
@@ -2032,7 +2043,7 @@
 
     async function importZip(zipFile) {
       const entries = await readZip(zipFile);
-      const result = { assigned: [], failed: [], rest: [], addedLines: 0 };
+      const result = { assigned: [], failed: [], rest: [], addedLines: 0, outdated: 0 };
       const byBase = new Map(entries.map((e) => [baseName(e.name), e]));
       const toFile = (e) => {
         const name = baseName(e.name);
@@ -2055,7 +2066,10 @@
           if (!entry || !AUDIO_EXT_TYPES[extOf(entry.name)]) continue;
           used.add(entry);
           let id = null;
-          if (MESSAGES.some((x) => x.id === m.id)) {
+          const builtin = MESSAGES.find((x) => x.id === m.id);
+          if (builtin) {
+            // 文が変わる前に書き出した ZIP の音声は、別の文なので取り込まない
+            if (typeof m.text === 'string' && m.text !== builtin.text) { result.outdated++; continue; }
             id = m.id;
           } else if (typeof m.text === 'string' && m.text.trim()) {
             // オリジナルのセリフ：同じ文があればそれに、なければ追加する
@@ -2267,15 +2281,23 @@
       el.storageUsage.textContent = clipMeta.size
         ? `保存中のカスタム音声：${clipMeta.size} 件・${formatBytes(total)}`
         : 'カスタム音声はまだありません。';
+      if (staleClips.size) {
+        el.storageUsage.textContent += ` 前のセリフで作った音声 ${staleClips.size} 件は、文が変わったため使っていません。新しく作ると置き換わります。`;
+      }
     }
 
     function initAudioStore() {
       renderClipList();
       AudioStore.getAll()
         .then((records) => {
-          const knownIds = new Set(allMessages().map((m) => m.id));
+          const byId = new Map(allMessages().map((m) => [m.id, m]));
           (records || []).forEach((r) => {
-            if (!r || !r.data || !knownIds.has(r.id)) return;
+            if (!r || !r.data || !byId.has(r.id)) return;
+            // 組み込みのセリフは、いまの文で作った音声だけを使う（違う文が流れないように）
+            if (categoryOf(r.id) !== 'U' && r.text !== byId.get(r.id).text) {
+              if (!clipMeta.has(r.id)) staleClips.add(r.id);
+              return;
+            }
             clipMeta.set(r.id, { name: r.name, size: r.size, duration: r.duration || 0 });
             clipRaw.set(r.id, r.data);
           });
